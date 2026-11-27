@@ -1,22 +1,20 @@
 # UnRegret Progress
 
 ## Current Status
-- **Active Phase:** Phase 0 — Setup and rules (awaiting Gate 0 review)
-- **Active Branch:** `phase/0-setup`
+- **Active Phase:** Phase 1 — Design system and clickable skin (awaiting Gate 1 review)
+- **Active Branch:** `phase/1-design-skin`
+- **Latest Tag:** `v0.0`
 
 ## Completed
-- [x] **Phase 0:**
-  - Verified Python `3.12.10` and Git `2.56.1`.
-  - Set `main` branch and committed `.gitignore` before project commits.
-  - Saved [MASTER_PROMPT.md](./MASTER_PROMPT.md) and wrote [phase-0-plan.md](./artifacts/phase-0-plan.md).
-  - Created `venv/` with pinned dependencies >= 2 weeks old; verified `pip-audit` clean.
-  - Scaffolded Django project `config/` with split settings (`base`, `dev`, `prod`), `APP_NAME`, `AI_ENABLED`, and `GMAIL_ENABLED` flags.
-  - Created Django apps (`accounts`, `ledger`, `ai`, `gmail_sync`, `reports`, `notifications`) and pure-Python `engine/`.
-  - Wrote [SPEC.md](./SPEC.md), [DECISIONS.md](./DECISIONS.md), root [AGENTS.md](../AGENTS.md), and Antigravity rule [.agents/rules/unregret.md](../.agents/rules/unregret.md).
-  - Configured `ruff`, `pytest`, `.pre-commit-config.yaml`, and GitHub Actions CI (`.github/workflows/ci.yml`).
-  - Verified `pip-audit`, `ruff`, `manage.py check`, `pytest` (`8 passed`), and Chrome screenshots at `360px`, `768px`, and `1280px` with zero console errors.
-  - Wrote [phase-0-walkthrough.md](./artifacts/phase-0-walkthrough.md).
+- [x] **Phase 0 (`v0.0`):** Repo setup, `.gitignore`, Python 3.12 `venv/`, split settings, app skeletons, pure-Python `engine/`, `SPEC.md`, `AGENTS.md`, Antigravity rules, CI, and baseline checks.
+- [x] **Phase 1:**
+  - Wrote [phase-1-plan.md](./artifacts/phase-1-plan.md).
+  - Vendored self-hosted `DM Sans` fonts, `htmx.min.js`, `chart.umd.min.js`, and inline Lucide SVG icons (`templates/partials/icon.html`).
+  - Created `static/css/tokens.css`, `static/css/app.css`, `static/js/app.js`, and `static/js/charts.js` with strict flat palette, square controls (`border-radius: 0`), `4px` cards, WCAG AA contrast pairs, reduced-motion opt-ins, and print stylesheet.
+  - Built all 8 clickable skin screens with sample data (`config/skin_data.py`, `templates/skin/`) and HTMX partials.
+  - Added tests (`tests/test_skin.py`) and verified `pytest` (`13 passed`), `ruff`, `pip-audit`, and Chrome screenshots across `360px`, `768px`, and `1280px` (including fixing 6 spotted visual polish issues).
+  - Wrote [phase-1-walkthrough.md](./artifacts/phase-1-walkthrough.md).
 
 ## Next Up
-- Merge `phase/0-setup` into `main` and tag `v0.0` once Gate 0 is approved.
-- **Phase 1:** Design system (`tokens.css`, base phone/laptop layout, components) and clickable skin with sample data across all core screens, verified at `360px`, `768px`, and `1280px`.
+- Merge `phase/1-design-skin` into `main` and tag `v0.1` once Gate 1 is approved.
+- **Phase 2:** Implement database models, Google sign-in (`django-allauth` + DEBUG-only dev login), wired onboarding, settings, and delete-my-data.

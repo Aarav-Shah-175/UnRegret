@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Regret Ledger — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Regret Ledger</h1>
+      <p class="page-subtitle">What you promised yourself vs. what actually happened.</p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'skin_queue' %}">
+      {% include "partials/icon.html" with name="plus" size=18 %}
+      <span>Add or review bills</span>
+    </a>
+  </div>
+
+  <div class="chip-group" role="navigation" aria-label="Filter commitments">
+    <a class="chip {% if active_filter == 'all' and not show_empty %}chip-active{% endif %}" href="{% url 'skin_ledger' %}" {% if active_filter == 'all' and not show_empty %}aria-current="true"{% endif %}>
+      <span>All ({{ total_count }})</span>
+    </a>
+    <a class="chip {% if active_filter == 'ending' and not show_empty %}chip-active{% endif %}" href="{% url 'skin_ledger' %}?filter=ending" {% if active_filter == 'ending' and not show_empty %}aria-current="true"{% endif %}>
+      {% include "partials/icon.html" with name="clock" size=16 %}
+      <span>Ending soon</span>
+    </a>
+    <a class="chip {% if active_filter == 'worth' and not show_empty %}chip-active{% endif %}" href="{% url 'skin_ledger' %}?filter=worth" {% if active_filter == 'worth' and not show_empty %}aria-current="true"{% endif %}>
+      {% include "partials/icon.html" with name="check" size=16 %}
+      <span>Worth it</span>
+    </a>
+    <a class="chip {% if active_filter == 'regret' and not show_empty %}chip-active{% endif %}" href="{% url 'skin_ledger' %}?filter=regret" {% if active_filter == 'regret' and not show_empty %}aria-current="true"{% endif %}>
+      {% include "partials/icon.html" with name="alert" size=16 %}
+      <span>Needs a decision</span>
+    </a>
+    <a class="chip {% if show_empty %}chip-active{% endif %}" href="{% url 'skin_ledger' %}?empty=1" {% if show_empty %}aria-current="true"{% endif %}>
+      <span>Preview empty state</span>
+    </a>
+  </div>
+
+  <div class="stack" style="margin-block-start: 1.25rem;">
+    {% if items %}
+      <div class="card-grid">
+        {% for item in items %}
+          <article class="card {% if item.verdict_tone == 'good' %}card-green{% elif item.verdict_tone == 'regret' %}card-coral{% endif %}">
+            <div class="meta-row">
+              <div>
+                <h2><a href="{% url 'skin_detail' item.slug %}">{{ item.merchant }}</a></h2>
+                <div class="hint">{{ item.category }} · {{ item.scope_tag }} · {{ item.source }}</div>
+              </div>
+              <span class="badge {% if item.verdict_tone == 'good' %}badge-good{% elif item.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
+                {% if item.verdict_tone == 'good' %}
+                  {% include "partials/icon.html" with name="check" size=14 %}
+                {% elif item.verdict_tone == 'regret' %}
+                  {% include "partials/icon.html" with name="alert" size=14 %}
+                {% else %}
+                  {% include "partials/icon.html" with name="clock" size=14 %}
+                {% endif %}
+                <span>{{ item.verdict }}</span>
+              </span>
+            </div>
+
+            <div class="meter-block">
+              <div class="meter-meta">
+                <span><strong>{{ item.actual_uses }}</strong> of {{ item.promised_uses }} planned days</span>
+                <span><strong>{{ item.utilization_pct }}%</strong></span>
+              </div>
+              <div class="progress-track" aria-label="Utilization {{ item.utilization_pct }} percent">
+                <div class="progress-fill {% if item.verdict_tone == 'good' %}progress-fill-good{% elif item.verdict_tone == 'regret' %}progress-fill-warn{% endif %}" style="inline-size: {% if item.utilization_pct > 100 %}100{% else %}{{ item.utilization_pct }}{% endif %}%;"></div>
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <span><strong>{{ item.amount_formatted }}</strong> / {{ item.billing_cycle|lower }}</span>
+              <span class="hint">{{ item.cost_per_use_formatted }} per use · Worth {{ item.worth_score }}</span>
+            </div>
+
+            <div class="meta-row" style="margin-block-start: 0.75rem;">
+              <span class="deadline-chip {% if item.days_to_deadline <= 7 %}deadline-chip-urgent{% endif %}">
+                {% include "partials/icon.html" with name="calendar" size=15 %}
+                <span>{{ item.cancel_deadline_label }}</span>
+              </span>
+              <a class="btn btn-secondary btn-sm" href="{% url 'skin_detail' item.slug %}">Open</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <section class="card empty-state" aria-labelledby="empty-heading">
+        {% include "partials/illustration_empty.html" %}
+        <h2 id="empty-heading">Nothing in this view yet</h2>
+        <p>
+          Add your first subscription, gym pass, or bill manually — or review pasted receipts. Start with just one thing you want to test this month.
+        </p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="{% url 'skin_queue' %}">Check receipts or paste bill</a>
+          <a class="btn btn-ghost" href="{% url 'skin_ledger' %}">Show all sample items</a>
+        </div>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
+
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="top-header-inner">
+        <a class="brand-link brand-link-mobile" href="{% url 'home' %}">
+          {% include "partials/icon.html" with name="shield" size=20 %}
+          <span>{{ app_name }}</span>
+        </a>
+        <div class="page-context">
+          {% block header_note %}
+            <span class="hint">Sample data preview (Phase 1 skin)</span>
+          {% endblock %}
+        </div>
+        <div class="header-actions no-print">
+          <a class="btn btn-secondary btn-sm" href="{% url 'skin_onboarding' %}">Onboarding</a>
+          <a class="btn btn-ghost btn-sm mobile-only" href="{% url 'skin_settings' %}">
+            {% include "partials/icon.html" with name="settings" size=16 %}
+            <span>Settings</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <nav class="primary-nav no-print" aria-label="Primary">
+      <a class="nav-brand" href="{% url 'home' %}">
+        {% include "partials/icon.html" with name="shield" size=22 %}
+        <span>{{ app_name }}</span>
+      </a>
+      <ul class="nav-list">
+        <li>
+          <a class="nav-link" href="{% url 'home' %}" {% if active_nav == "dashboard" %}aria-current="page"{% endif %}>
+            {% include "partials/icon.html" with name="dashboard" size=20 %}
+            <span>Home</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-link" href="{% url 'skin_ledger' %}" {% if active_nav == "ledger" %}aria-current="page"{% endif %}>
+            {% include "partials/icon.html" with name="ledger" size=20 %}
+            <span>Ledger</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-link" href="{% url 'skin_queue' %}" {% if active_nav == "queue" %}aria-current="page"{% endif %}>
+            {% include "partials/icon.html" with name="inbox" size=20 %}
+            <span>Check</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-link" href="{% url 'skin_allocation' %}" {% if active_nav == "allocation" %}aria-current="page"{% endif %}>
+            {% include "partials/icon.html" with name="sliders" size=20 %}
+            <span>Budget</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-link" href="{% url 'skin_report' %}" {% if active_nav == "report" %}aria-current="page"{% endif %}>
+            {% include "partials/icon.html" with name="report" size=20 %}
+            <span>Report</span>
+          </a>
+        </li>
+        <li class="nav-item-desktop-only">
+          <a class="nav-link" href="{% url 'skin_settings' %}" {% if active_nav == "settings" %}aria-current="page"{% endif %}>
+            {% include "partials/icon.html" with name="settings" size=20 %}
+            <span>Settings</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <main id="main-content" class="main-content">
+      <div class="page-wrap">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <span>Guidance only — {{ app_name }} does not provide financial, legal, or professional advice.</span>
+        <span>AI: {% if AI_ENABLED %}On{% else %}Off (templates){% endif %} · Gmail: {% if GMAIL_ENABLED %}On{% else %}Off (manual){% endif %}</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

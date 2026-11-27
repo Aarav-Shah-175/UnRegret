@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Budget Allocation — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Where is my money best spent?</h1>
+      <p class="page-subtitle">Slide how much each item matters to you (1 to 5). Suggested shares cap at each item's real cost.</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'skin_report' %}">View Monthly Report</a>
+  </div>
+
+  <div class="stack" data-allocation-app>
+    <section class="card" aria-labelledby="ratio-heading">
+      <div class="field-row">
+        <div class="field" style="margin-block-end: 0;">
+          <label for="allocation-budget">Discretionary budget to allocate (INR)</label>
+          <input class="input" id="allocation-budget" type="number" min="0" step="250" value="{{ allocation.discretionary_budget }}">
+        </div>
+        <div class="stack" style="align-self: end;">
+          <div class="meta-row">
+            <span>Suggested allocation</span>
+            <strong data-allocation-total>{{ allocation.total_allocated_formatted }}</strong>
+          </div>
+          <div class="meta-row">
+            <span>Leftover breathing room</span>
+            <strong data-allocation-leftover>{{ allocation.leftover_formatted }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="ratio-heading" style="margin-block-start: 1.25rem;">Suggested split ratio</h2>
+      <div class="ratio-bar" data-ratio-bar role="img" aria-label="Budget allocation ratio bar across your commitments and leftover">
+        {% for item in allocation.items %}
+          <div class="ratio-seg ratio-seg-{{ item.seg_index }}" data-seg-slug="{{ item.slug }}" style="inline-size: {{ item.pct_of_budget }}%;" title="{{ item.merchant }}: {{ item.suggested_formatted }}"></div>
+        {% endfor %}
+        <div class="ratio-seg ratio-seg-leftover" data-seg-leftover style="inline-size: {{ allocation.leftover_pct }}%;" title="Leftover: {{ allocation.leftover_formatted }}"></div>
+      </div>
+
+      <div class="ratio-legend">
+        {% for item in allocation.items %}
+          <span class="legend-item">
+            <span class="legend-swatch ratio-seg-{{ item.seg_index }}" aria-hidden="true"></span>
+            <span>{{ item.merchant }}</span>
+          </span>
+        {% endfor %}
+        <span class="legend-item">
+          <span class="legend-swatch ratio-seg-leftover" aria-hidden="true"></span>
+          <span>Leftover</span>
+        </span>
+      </div>
+      <p class="hint" style="margin-block-start: 0.75rem; margin-block-end: 0;">
+        Neutral across categories: math uses only your stated importance weight and measured worth score. If your usage data is thin, treat this as a rough starting point.
+      </p>
+    </section>
+
+    <section class="card-grid" aria-label="Item importance sliders">
+      {% for item in allocation.items %}
+        <article class="card" data-alloc-item>
+          <div class="meta-row">
+            <h3>{{ item.merchant }}</h3>
+            <span class="badge badge-okay">Cost {{ item.cost_formatted }}</span>
+          </div>
+          <p class="hint">{{ item.category }} · Worth score {{ item.worth_score }}</p>
+
+          <div class="field">
+            <div class="meta-row">
+              <label for="slider-{{ item.slug }}">How much do you value this?</label>
+              <strong data-weight-display>{{ item.preference_weight }} / 5</strong>
+            </div>
+            <input
+              id="slider-{{ item.slug }}"
+              class="flat-range"
+              type="range"
+              min="1"
+              max="5"
+              step="1"
+              value="{{ item.preference_weight }}"
+              data-weight-slider
+              data-slug="{{ item.slug }}"
+              data-worth="{{ item.worth_score }}"
+              data-cost="{{ item.cost }}"
+            >
+          </div>
+
+          <div class="meta-row">
+            <span>Suggested share</span>
+            <strong data-share-display>{{ item.suggested_formatted }}</strong>
+          </div>
+          <p class="hint" data-pct-display style="margin-block-end: 0;">{{ item.pct_of_budget }}% of discretionary budget</p>
+        </article>
+      {% endfor %}
+    </section>
+  </div>
+{% endblock %}

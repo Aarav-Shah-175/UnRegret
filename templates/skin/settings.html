@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Settings — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Settings &amp; Privacy</h1>
+      <p class="page-subtitle">Control your profile, cadence, Gmail access, and what {{ app_name }} remembers.</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'skin_onboarding' %}">Revisit onboarding</a>
+  </div>
+
+  <div class="stack">
+    <section class="card" aria-labelledby="profile-heading">
+      <h2 id="profile-heading">Profile &amp; budget preferences</h2>
+      <form method="post" action="{% url 'skin_settings' %}">
+        {% csrf_token %}
+        <div class="field-row">
+          <div class="field">
+            <label for="settings-role">Role</label>
+            <select id="settings-role" name="role">
+              <option value="student">Student (50% threshold)</option>
+              <option value="employee" selected>Employee (40% threshold)</option>
+              <option value="business">Business owner (Personal + Business)</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="settings-currency">Currency &amp; locale</label>
+            <select id="settings-currency" name="currency" aria-describedby="inr-example">
+              <option value="INR" selected>INR — Indian grouping ({{ user_profile.example_large_inr }})</option>
+              <option value="USD">USD ($123,456)</option>
+              <option value="EUR">EUR (€123,456)</option>
+            </select>
+            <span id="inr-example" class="hint">Example formatting: {{ user_profile.example_large_inr }}</span>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="settings-budget">Monthly target budget</label>
+            <input class="input" id="settings-budget" name="monthly_budget" type="text" inputmode="numeric" value="{{ user_profile.monthly_budget }}">
+          </div>
+          <div class="field">
+            <label for="settings-cadence">Check-in frequency</label>
+            <select id="settings-cadence" name="check_in_frequency">
+              <option>Daily</option>
+              <option selected>Every 2 days</option>
+              <option>Every 5 days</option>
+              <option>Weekly</option>
+              <option>Ask me less (cooldown mode)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="settings-quiet">Quiet hours</label>
+          <input class="input" id="settings-quiet" name="quiet_hours" type="text" value="{{ user_profile.quiet_hours }}">
+        </div>
+
+        <button class="btn btn-primary" type="button">Save preferences (Phase 2)</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="gmail-heading">
+      <div class="meta-row">
+        <h2 id="gmail-heading">Gmail connection (read-only)</h2>
+        <span class="badge {% if GMAIL_ENABLED %}badge-good{% else %}badge-okay{% endif %}">
+          {% include "partials/icon.html" with name="mail" size=15 %}
+          <span>{% if GMAIL_ENABLED %}Feature enabled{% else %}Manual mode (GMAIL_ENABLED=false){% endif %}</span>
+        </span>
+      </div>
+      <p>
+        When enabled, {{ app_name }} requests only the read-only <code>gmail.readonly</code> permission to detect bills, receipts, and renewal emails. It never sends, deletes, or edits email, never stores full bodies, and never uses Gmail data for ads or AI training.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-secondary" type="button" disabled>Connect Gmail (Phase 6)</button>
+        <button class="btn btn-ghost" type="button" disabled>Disconnect &amp; delete Gmail data</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="memory-heading">
+      <h2 id="memory-heading">What I remember about you</h2>
+      <p class="hint">You can inspect, edit, or delete every memory note starting in Phase 5.</p>
+      <ul class="plain-list">
+        {% for note in memory_notes %}
+          <li class="meta-row">
+            <div>
+              <span class="badge badge-okay">{{ note.kind }}</span>
+              <span>{{ note.text }}</span>
+            </div>
+            <span class="hint">{{ note.source }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card card-coral" aria-labelledby="danger-heading">
+      <h2 id="danger-heading">Your data controls</h2>
+      <p>Export all your commitments and reviews, or erase your account data completely.</p>
+      <div class="btn-row">
+        <button class="btn btn-secondary" type="button" disabled>Export my data (Phase 9)</button>
+        <button class="btn btn-danger" type="button" disabled>
+          {% include "partials/icon.html" with name="trash" size=16 %}
+          <span>Delete my data (Phase 2)</span>
+        </button>
+      </div>
+    </section>
+  </div>
+{% endblock %}

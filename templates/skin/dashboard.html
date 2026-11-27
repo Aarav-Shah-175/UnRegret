@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Hey {{ user_profile.name }}</h1>
+      <p class="page-subtitle">
+        You have {{ urgent_items|length }} cancel windows closing within a week and {{ queue_count }} items waiting for a quick check.
+      </p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'skin_ledger' %}">
+      {% include "partials/icon.html" with name="ledger" size=18 %}
+      <span>Open Regret Ledger</span>
+    </a>
+  </div>
+
+  <div class="stack">
+    <section aria-labelledby="checkin-heading">
+      {% include "skin/partials/checkin_card.html" %}
+    </section>
+
+    <section class="card card-coral" aria-labelledby="alerts-heading">
+      <div class="meta-row">
+        <h2 id="alerts-heading">Regret windows closing soon</h2>
+        <span class="deadline-chip deadline-chip-urgent">
+          {% include "partials/icon.html" with name="alert" size=16 %}
+          <span>Act before renewal</span>
+        </span>
+      </div>
+      <ul class="plain-list">
+        {% for item in urgent_items %}
+          <li class="meta-row">
+            <div>
+              <strong><a href="{% url 'skin_detail' item.slug %}">{{ item.merchant }}</a></strong>
+              <div class="hint">
+                {{ item.actual_uses }} of {{ item.promised_uses }} planned days ({{ item.utilization_pct }}%) · {{ item.amount_formatted }}/mo
+              </div>
+            </div>
+            <div class="btn-row">
+              <span class="deadline-chip deadline-chip-urgent">
+                {% include "partials/icon.html" with name="clock" size=15 %}
+                <span>{{ item.cancel_deadline_label }}</span>
+              </span>
+              <a class="btn btn-secondary btn-sm" href="{% url 'skin_detail' item.slug %}">Review</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <div class="grid-2">
+      <section class="card" aria-labelledby="upcoming-heading">
+        <div class="meta-row">
+          <h2 id="upcoming-heading">Next 30 days</h2>
+          <span class="badge badge-okay">
+            {% include "partials/icon.html" with name="calendar" size=15 %}
+            <span>{{ total_monthly_formatted }} total</span>
+          </span>
+        </div>
+        <ul class="plain-list">
+          {% for row in upcoming_items %}
+            <li class="meta-row">
+              <div>
+                <strong>{{ row.merchant }}</strong>
+                <div class="hint">{{ row.date }}</div>
+              </div>
+              <span class="badge {% if row.urgent %}badge-regret{% else %}badge-okay{% endif %}">
+                {{ row.amount_formatted }}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <section class="card card-soft" aria-labelledby="queue-nudge-heading">
+        <h2 id="queue-nudge-heading">Check these receipts</h2>
+        <p>
+          {{ queue_count }} detected bills are waiting for your confirm, edit, or dismiss tap. Nothing enters your ledger until you agree.
+        </p>
+        <ul class="plain-list">
+          {% for q in queue_items %}
+            <li class="meta-row">
+              <span><strong>{{ q.merchant }}</strong></span>
+              <span class="hint">{{ q.amount_formatted }} · {{ q.source }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+        <div class="btn-row">
+          <a class="btn btn-secondary" href="{% url 'skin_queue' %}">
+            {% include "partials/icon.html" with name="inbox" size=18 %}
+            <span>Review {{ queue_count }} items</span>
+          </a>
+          <a class="btn btn-ghost" href="{% url 'skin_allocation' %}">See budget split</a>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}
