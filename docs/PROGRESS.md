@@ -14,6 +14,8 @@
   - Created Django apps (`accounts`, `ledger`, `ai`, `gmail_sync`, `reports`, `notifications`) and pure-Python `engine/`.
   - Wrote [SPEC.md](./SPEC.md), [DECISIONS.md](./DECISIONS.md), root [AGENTS.md](../AGENTS.md), and Antigravity rule [.agents/rules/unregret.md](../.agents/rules/unregret.md).
   - Configured `ruff`, `pytest`, `.pre-commit-config.yaml`, and GitHub Actions CI (`.github/workflows/ci.yml`).
+  - Verified `pip-audit`, `ruff`, `manage.py check`, `pytest` (`8 passed`), and Chrome screenshots at `360px`, `768px`, and `1280px` with zero console errors.
+  - Wrote [phase-0-walkthrough.md](./artifacts/phase-0-walkthrough.md).
 
 ## Next Up
 - Merge `phase/0-setup` into `main` and tag `v0.0` once Gate 0 is approved.
