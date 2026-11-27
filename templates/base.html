@@ -22,15 +22,28 @@
         </a>
         <div class="page-context">
           {% block header_note %}
-            <span class="hint">Sample data preview (Phase 1 skin)</span>
+            {% if request.user.is_authenticated %}
+              <span class="hint">Signed in as {{ request.user.email|default:request.user.username }}</span>
+            {% else %}
+              <span class="hint">Calm subscription &amp; commitment companion</span>
+            {% endif %}
           {% endblock %}
         </div>
         <div class="header-actions no-print">
-          <a class="btn btn-secondary btn-sm" href="{% url 'skin_onboarding' %}">Onboarding</a>
-          <a class="btn btn-ghost btn-sm mobile-only" href="{% url 'skin_settings' %}">
-            {% include "partials/icon.html" with name="settings" size=16 %}
-            <span>Settings</span>
-          </a>
+          {% if request.user.is_authenticated %}
+            <a class="btn btn-secondary btn-sm" href="{% url 'accounts:onboarding' %}">Onboarding</a>
+            <a class="btn btn-ghost btn-sm mobile-only" href="{% url 'accounts:settings' %}">
+              {% include "partials/icon.html" with name="settings" size=16 %}
+              <span>Settings</span>
+            </a>
+            <form method="post" action="{% url 'accounts:logout' %}">
+              {% csrf_token %}
+              <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
+            </form>
+          {% else %}
+            <a class="btn btn-secondary btn-sm" href="{% url 'skin_dashboard' %}">Demo skin</a>
+            <a class="btn btn-primary btn-sm" href="{% url 'accounts:login' %}">Sign in</a>
+          {% endif %}
         </div>
       </div>
     </header>
@@ -72,16 +85,30 @@
           </a>
         </li>
         <li class="nav-item-desktop-only">
-          <a class="nav-link" href="{% url 'skin_settings' %}" {% if active_nav == "settings" %}aria-current="page"{% endif %}>
-            {% include "partials/icon.html" with name="settings" size=20 %}
-            <span>Settings</span>
-          </a>
+          {% if request.user.is_authenticated %}
+            <a class="nav-link" href="{% url 'accounts:settings' %}" {% if active_nav == "settings" %}aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="settings" size=20 %}
+              <span>Settings</span>
+            </a>
+          {% else %}
+            <a class="nav-link" href="{% url 'skin_settings' %}" {% if active_nav == "settings" %}aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="settings" size=20 %}
+              <span>Settings</span>
+            </a>
+          {% endif %}
         </li>
       </ul>
     </nav>
 
     <main id="main-content" class="main-content">
       <div class="page-wrap">
+        {% if messages %}
+          <div class="stack" style="margin-block-end: 1rem;">
+            {% for msg in messages %}
+              <div class="status-banner" role="status">{{ msg }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
         {% block content %}{% endblock %}
       </div>
     </main>

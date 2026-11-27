@@ -26,6 +26,7 @@ def test_all_phase1_skin_routes_render_cleanly(client: Client) -> None:
     """Every Phase 1 screen returns 200 without inline event handlers or CDN links."""
     routes = [
         "/",
+        "/skin/dashboard/",
         "/skin/onboarding/",
         "/skin/ledger/",
         "/skin/ledger/?filter=ending",

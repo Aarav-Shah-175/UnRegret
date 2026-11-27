@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}Continue with Google — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Sign in via Google</h1>
+      <p class="page-subtitle">Basic account identity only (<code>openid</code>, <code>email</code>, <code>profile</code>).</p>
+    </div>
+  </div>
+
+  <section class="card card-teal" aria-labelledby="confirm-google-heading">
+    <h2 id="confirm-google-heading">Confirm Google sign-in</h2>
+    <p>You are about to sign in to {{ app_name }} using your Google account. We do not read your Gmail unless you separately turn that on later.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">{% trans "Continue" %}</button>
+        <a class="btn btn-ghost" href="{% url 'accounts:login' %}">Cancel</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
