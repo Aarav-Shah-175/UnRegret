@@ -1,0 +1,49 @@
+<article id="queue-{{ q.item_id }}" class="card {% if outcome == 'confirmed' %}card-green{% elif outcome == 'dismissed' %}card-soft{% endif %}">
+  {% if outcome %}
+    <div class="meta-row">
+      <div>
+        <h3>{{ q.merchant }}</h3>
+        <p role="status" aria-live="polite" style="margin-block-end: 0;">{{ outcome_note }}</p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'skin_queue' %}">Reset sample</a>
+    </div>
+  {% else %}
+    <div class="meta-row">
+      <div>
+        <h3>{{ q.merchant }}</h3>
+        <div class="hint">{{ q.category }} · {{ q.billing_cycle }} · Due {{ q.due_label }}</div>
+      </div>
+      <span class="badge badge-okay">{{ q.amount_formatted }}</span>
+    </div>
+
+    <p class="hint" style="margin-block-start: 0.5rem;">
+      Source: {{ q.source }} ({{ q.sender_domain }}) · Match: {{ q.confidence }}
+    </p>
+    <p style="background-color: var(--color-surface-alt); padding: 0.6rem; border-inline-start: 3px solid var(--color-border-strong);">
+      "{{ q.snippet }}"
+    </p>
+
+    {% if q.missing_note %}
+      <p class="deadline-chip deadline-chip-urgent">
+        {% include "partials/icon.html" with name="help" size=15 %}
+        <span>{{ q.missing_note }}</span>
+      </p>
+    {% endif %}
+
+    <form method="post" action="{% url 'skin_queue_action' q.item_id %}" hx-post="{% url 'skin_queue_action' q.item_id %}" hx-target="#queue-{{ q.item_id }}" hx-swap="outerHTML" class="btn-row" style="margin-block-start: 0.75rem;">
+      {% csrf_token %}
+      <button type="submit" name="action" value="confirm" class="btn btn-primary btn-sm">
+        {% include "partials/icon.html" with name="check" size=16 %}
+        <span>Confirm</span>
+      </button>
+      <button type="submit" name="action" value="edit" class="btn btn-secondary btn-sm">
+        {% include "partials/icon.html" with name="edit" size=16 %}
+        <span>Edit</span>
+      </button>
+      <button type="submit" name="action" value="dismiss" class="btn btn-danger btn-sm">
+        {% include "partials/icon.html" with name="x" size=16 %}
+        <span>Not mine</span>
+      </button>
+    </form>
+  {% endif %}
+</article>

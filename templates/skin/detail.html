@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.merchant }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'skin_ledger' %}">
+        {% include "partials/icon.html" with name="chevron-left" size=16 %}
+        <span>Back to Ledger</span>
+      </a>
+      <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">{{ item.merchant }}</h1>
+      <p class="page-subtitle">{{ item.category }} · {{ item.scope_tag }} · {{ item.amount_formatted }} / {{ item.billing_cycle|lower }} · Status: {{ item.status }}</p>
+    </div>
+    <span class="badge {% if item.verdict_tone == 'good' %}badge-good{% elif item.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
+      {% if item.verdict_tone == 'good' %}
+        {% include "partials/icon.html" with name="check" size=15 %}
+      {% elif item.verdict_tone == 'regret' %}
+        {% include "partials/icon.html" with name="alert" size=15 %}
+      {% else %}
+        {% include "partials/icon.html" with name="clock" size=15 %}
+      {% endif %}
+      <span>{{ item.verdict }} (worth {{ item.worth_score }})</span>
+    </span>
+  </div>
+
+  <div class="stack">
+    <section class="card" aria-labelledby="usage-heading">
+      <div class="meta-row">
+        <h2 id="usage-heading">Promise vs. reality</h2>
+        <span class="deadline-chip {% if item.days_to_deadline <= 7 %}deadline-chip-urgent{% endif %}">
+          {% include "partials/icon.html" with name="calendar" size=15 %}
+          <span>{{ item.cancel_deadline_label }}</span>
+        </span>
+      </div>
+
+      <div class="meter-block">
+        <div class="meter-meta">
+          <span>Planned: {{ item.promised_uses }} days/month · Actual: {{ item.actual_uses }} uses</span>
+          <span>{{ item.cost_per_use_formatted }} per use</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill {% if item.verdict_tone == 'good' %}progress-fill-good{% elif item.verdict_tone == 'regret' %}progress-fill-warn{% endif %}" style="inline-size: {% if item.utilization_pct > 100 %}100{% else %}{{ item.utilization_pct }}{% endif %}%;"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span id="stepper-label"><strong>Update uses this month (sample preview)</strong></span>
+        <div class="stepper" data-stepper data-min="0" data-max="60" data-promised="{{ item.promised_uses }}" aria-labelledby="stepper-label">
+          <button type="button" class="stepper-btn" data-stepper-delta="-1" aria-label="Decrease actual uses">
+            {% include "partials/icon.html" with name="minus" size=18 %}
+          </button>
+          <span class="stepper-value" data-stepper-value>{{ item.actual_uses }}</span>
+          <input type="hidden" data-stepper-input value="{{ item.actual_uses }}">
+          <button type="button" class="stepper-btn" data-stepper-delta="1" aria-label="Increase actual uses">
+            {% include "partials/icon.html" with name="plus" size=18 %}
+          </button>
+        </div>
+        <p class="hint" data-stepper-status role="status" aria-live="polite">
+          Tap - or + to preview how utilization updates.
+        </p>
+      </div>
+    </section>
+
+    <section class="buddy-note" aria-labelledby="buddy-heading">
+      <div class="buddy-label">
+        {% include "partials/icon.html" with name="sparkles" size=16 %}
+        <span id="buddy-heading">Note from your buddy (computed from your numbers)</span>
+      </div>
+      <p>{{ item.buddy_note }}</p>
+
+      <div class="chip-group" role="group" aria-label="Quick replies">
+        {% for reply in item.tap_replies %}
+          <button type="button" class="chip" data-tap-reply="{{ reply }}">{{ reply }}</button>
+        {% endfor %}
+      </div>
+
+      <p class="status-banner" data-buddy-reply-box hidden role="status" aria-live="polite" style="margin-block-start: 0.75rem;"></p>
+
+      <form class="field" data-ask-item-form style="margin-block-start: 1rem; margin-block-end: 0;">
+        <label for="ask-item-input">Ask one question about {{ item.merchant }}</label>
+        <span id="ask-item-hint" class="hint">Single-question lookup scoped only to this item — not an open chat thread.</span>
+        <div class="btn-row">
+          <input class="input" id="ask-item-input" name="question" type="text" placeholder="e.g. What happens if I pause today?" aria-describedby="ask-item-hint" style="flex: 1 1 14rem;">
+          <button class="btn btn-primary" type="submit">Ask about this</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card {% if item.recommendation in 'Cancel,Pause' %}card-coral{% else %}card-green{% endif %}" aria-labelledby="rec-heading">
+      <div class="meta-row">
+        <h2 id="rec-heading">Recommendation: {{ item.recommendation }}</h2>
+        <span class="badge {% if item.recommendation == 'Renew' %}badge-good{% else %}badge-okay{% endif %}">{{ item.amount_formatted }}/mo</span>
+      </div>
+      <p>{{ item.recommendation_reason }}</p>
+      <h3>Next steps</h3>
+      <ol>
+        {% for step in item.next_steps %}
+          <li>{{ step }}</li>
+        {% endfor %}
+      </ol>
+      <p class="hint" style="margin-block-end: 0;">
+        Guidance based on your usage rules — not financial, legal, or professional advice. We never auto-cancel on your behalf.
+      </p>
+    </section>
+  </div>
+{% endblock %}

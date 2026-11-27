@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Onboarding — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Let's set up your companion</h1>
+      <p class="page-subtitle">One short question at a time. Skip anything for now.</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'home' %}">Back to dashboard</a>
+  </div>
+
+  <section class="card" data-onboarding-wizard aria-label="Onboarding setup">
+    <div class="meta-row">
+      {% include "partials/illustration_onboarding.html" %}
+      <div class="stack">
+        <span class="badge badge-okay" data-wizard-label>Step 1 of 4</span>
+        <progress data-wizard-progress value="1" max="4" aria-label="Onboarding progress"></progress>
+      </div>
+    </div>
+
+    <form method="post" action="{% url 'skin_onboarding' %}" class="stack">
+      {% csrf_token %}
+
+      <div class="wizard-step" data-step="0">
+        <h2>Which describes you best?</h2>
+        <p class="hint">I ask so I can tailor renewal thresholds and tone (for example, student plans vs work tools).</p>
+        <fieldset>
+          <legend>Your situation</legend>
+          <div class="choice-tile-list">
+            <label class="choice-tile">
+              <input type="radio" name="role" value="student">
+              <span><strong>Student</strong> — stricter budget sensitivity and student-plan suggestions (alert below 50% use).</span>
+            </label>
+            <label class="choice-tile">
+              <input type="radio" name="role" value="employee" checked>
+              <span><strong>Employee</strong> — balanced defaults (alert below 40% use).</span>
+            </label>
+            <label class="choice-tile">
+              <input type="radio" name="role" value="business">
+              <span><strong>Business owner</strong> — separate Personal vs Business views (no tax advice).</span>
+            </label>
+            <label class="choice-tile">
+              <input type="radio" name="role" value="other">
+              <span><strong>Other</strong> — standard calm defaults.</span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" data-wizard-next>
+            <span>Next question</span>
+            {% include "partials/icon.html" with name="arrow-right" size=18 %}
+          </button>
+          <button type="button" class="btn btn-ghost" data-wizard-skip>Not now</button>
+        </div>
+      </div>
+
+      <div class="wizard-step" data-step="1" hidden>
+        <h2>What monthly budget feels comfortable to keep an eye on?</h2>
+        <p class="hint">I ask so we can show how your commitments fit inside your real monthly limit.</p>
+        <div class="field-row">
+          <div class="field">
+            <label for="onboarding-budget">Monthly budget</label>
+            <input class="input" id="onboarding-budget" name="monthly_budget" type="text" inputmode="numeric" value="15000" aria-describedby="budget-chip-hint">
+            <span id="budget-chip-hint" class="hint">Tap a suggestion or type any number.</span>
+          </div>
+          <div class="field">
+            <label for="onboarding-currency">Currency</label>
+            <select id="onboarding-currency" name="currency">
+              <option value="INR" selected>INR (₹1,23,456 formatting)</option>
+              <option value="USD">USD ($1,234 formatting)</option>
+              <option value="EUR">EUR (€1,234 formatting)</option>
+              <option value="GBP">GBP (£1,234 formatting)</option>
+            </select>
+          </div>
+        </div>
+        <div class="chip-group" role="group" aria-label="Quick budget suggestions">
+          {% for chip in budget_chips %}
+            <button type="button" class="chip-toggle" data-budget-chip="{{ chip.value }}" aria-pressed="false">{{ chip.label }}</button>
+          {% endfor %}
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" data-wizard-prev>Back</button>
+          <button type="button" class="btn btn-primary" data-wizard-next>Next question</button>
+          <button type="button" class="btn btn-ghost" data-wizard-skip>I'll set it later</button>
+        </div>
+      </div>
+
+      <div class="wizard-step" data-step="2" hidden>
+        <h2>What do you want most from {{ app_name }}?</h2>
+        <p class="hint">I ask so your dashboard shows only the modules you care about.</p>
+        <fieldset>
+          <legend>Choose one or more</legend>
+          <div class="choice-tile-list">
+            <label class="choice-tile">
+              <input type="checkbox" name="purposes" value="track" checked>
+              <span><strong>Keep track of recurring money</strong> — upcoming payments &amp; cancel deadlines.</span>
+            </label>
+            <label class="choice-tile">
+              <input type="checkbox" name="purposes" value="worth" checked>
+              <span><strong>Check what's worth it</strong> — compare what I promised vs how often I use it.</span>
+            </label>
+            <label class="choice-tile">
+              <input type="checkbox" name="purposes" value="advice">
+              <span><strong>Get calm renewal nudges</strong> — Renew, Downgrade, Pause, or Cancel suggestions.</span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" data-wizard-prev>Back</button>
+          <button type="button" class="btn btn-primary" data-wizard-next>Next question</button>
+          <button type="button" class="btn btn-ghost" data-wizard-skip>Not now</button>
+        </div>
+      </div>
+
+      <div class="wizard-step" data-step="3" hidden>
+        <h2>How often should I check in?</h2>
+        <p class="hint">I ask so reminders stay helpful and never feel nagging.</p>
+        <div class="field-row">
+          <div class="field">
+            <label for="onboarding-cadence">Check-in rhythm</label>
+            <select id="onboarding-cadence" name="cadence">
+              <option value="daily">Daily</option>
+              <option value="every_2_days" selected>Every 2 days</option>
+              <option value="every_5_days">Every 5 days</option>
+              <option value="weekly">Weekly</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="onboarding-quiet">Quiet hours</label>
+            <input class="input" id="onboarding-quiet" name="quiet_hours" type="text" value="10:00 PM – 8:00 AM">
+          </div>
+        </div>
+        <fieldset>
+          <legend>Age confirmation</legend>
+          <label class="choice-tile">
+            <input type="checkbox" name="age_18_plus" checked>
+            <span><strong>I confirm I am 18 or older.</strong> (Users under 18 can still use manual mode, with Gmail connection disabled.)</span>
+          </label>
+        </fieldset>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" data-wizard-prev>Back</button>
+          <button type="button" class="btn btn-primary" data-wizard-next>Finish preview</button>
+          <button type="button" class="btn btn-ghost" data-wizard-skip>Not now</button>
+        </div>
+      </div>
+    </form>
+
+    <div class="card card-green" data-wizard-summary hidden tabindex="-1">
+      <h3>Preview complete</h3>
+      <p>In Phase 2, your choices save directly to your private profile and launch your dashboard.</p>
+      <a class="btn btn-primary" href="{% url 'home' %}">Go to Dashboard</a>
+    </div>
+  </section>
+{% endblock %}

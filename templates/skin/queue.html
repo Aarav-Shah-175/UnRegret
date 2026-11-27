@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Check these — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Check these</h1>
+      <p class="page-subtitle">Nothing is saved to your Regret Ledger until you confirm it.</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'skin_ledger' %}">Back to Ledger</a>
+  </div>
+
+  <div class="stack">
+    <section aria-labelledby="queue-list-heading">
+      <h2 id="queue-list-heading">Waiting for your tap ({{ queue_items|length }})</h2>
+      <div class="stack">
+        {% for q in queue_items %}
+          {% include "skin/partials/queue_item.html" %}
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card card-soft" aria-labelledby="paste-heading">
+      <h2 id="paste-heading">Paste a receipt or bill</h2>
+      <p class="hint">
+        Works even when Gmail is off. Personal details (emails, phones, card numbers, addresses) are stripped before any extraction runs.
+      </p>
+      <div class="field">
+        <label for="paste-receipt-text">Receipt or renewal text</label>
+        <textarea id="paste-receipt-text" name="receipt_text" placeholder="Paste any SMS, invoice, or email snippet here..."></textarea>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" data-fill-sample-receipt>Try sample receipt</button>
+        <a class="btn btn-secondary" href="{% url 'skin_ledger' %}">Add manually in Phase 3</a>
+      </div>
+      <p class="status-banner" data-paste-preview-status hidden role="status" aria-live="polite" style="margin-block-start: 0.75rem;"></p>
+    </section>
+  </div>
+{% endblock %}

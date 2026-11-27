@@ -1,0 +1,43 @@
+<div id="checkin-card" class="card card-teal">
+  <div class="meta-row">
+    <div>
+      <span class="buddy-label">
+        {% include "partials/icon.html" with name="sparkles" size=16 %}
+        <span>Quick 10-second check-in</span>
+      </span>
+      <h2 id="checkin-heading">Did you use {{ checkin_item.merchant }} this week?</h2>
+    </div>
+    <span class="badge badge-okay">{{ checkin_item.actual_uses }} / {{ checkin_item.promised_uses }} days</span>
+  </div>
+
+  <p class="hint">
+    I ask so we can measure whether your {{ checkin_item.amount_formatted }}/month plan fits your real week — never to judge.
+  </p>
+
+  <div class="meter-block" aria-label="Monthly usage progress">
+    <div class="meter-meta">
+      <span>Promise vs reality</span>
+      <span>{{ checkin_item.utilization_pct }}% used</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill {% if checkin_item.utilization_pct < 40 %}progress-fill-warn{% else %}progress-fill-good{% endif %}" style="inline-size: {{ checkin_item.utilization_pct }}%;"></div>
+    </div>
+  </div>
+
+  {% if checkin_status %}
+    <p class="status-banner" role="status" aria-live="polite">{{ checkin_status }}</p>
+  {% endif %}
+
+  <form method="post" action="{% url 'skin_checkin' checkin_item.slug %}" hx-post="{% url 'skin_checkin' checkin_item.slug %}" hx-target="#checkin-card" hx-swap="outerHTML" class="btn-row">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit" name="choice" value="yes">
+      {% include "partials/icon.html" with name="check" size=18 %}
+      <span>Yes, +1 today</span>
+    </button>
+    <button class="btn btn-secondary" type="submit" name="choice" value="no">
+      {% include "partials/icon.html" with name="x" size=18 %}
+      <span>Not this week</span>
+    </button>
+    <a class="btn btn-ghost" href="{% url 'skin_detail' checkin_item.slug %}">Open details</a>
+  </form>
+</div>

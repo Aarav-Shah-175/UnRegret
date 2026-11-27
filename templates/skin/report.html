@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Monthly Report — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">{{ month_label }} Monthly Report</h1>
+      <p class="page-subtitle">Promise vs. reality, cost per use, and your calm month-end check.</p>
+    </div>
+    <div class="btn-row no-print">
+      <button type="button" class="btn btn-primary" data-print-report>
+        {% include "partials/icon.html" with name="printer" size=18 %}
+        <span>Print / Save PDF</span>
+      </button>
+      <a class="btn btn-secondary" href="{% url 'skin_allocation' %}">Adjust budget split</a>
+    </div>
+  </div>
+
+  <div class="stack">
+    <section class="buddy-note" aria-labelledby="summary-heading">
+      <div class="buddy-label">
+        {% include "partials/icon.html" with name="sparkles" size=16 %}
+        <span id="summary-heading">Month-end buddy summary</span>
+      </div>
+      <p>
+        You tracked <strong>{{ spent_formatted }}</strong> across {{ commitments|length }} commitments against your <strong>{{ budget_formatted }}</strong> budget. Applying the 3 suggested changes (Morning Roast, IronCore freeze, StreamBox tier) would free up <strong>{{ savings_formatted }}/month</strong>.
+      </p>
+      <p class="hint" style="margin-block-end: 0;">{{ user_profile.optimism_multiplier }}</p>
+    </section>
+
+    <div class="grid-2">
+      <figure class="card" style="margin: 0;">
+        <figcaption><h2>Promised vs. actual uses</h2></figcaption>
+        <div class="chart-box">
+          <canvas id="promised-actual-chart" aria-label="Bar chart comparing promised uses and actual uses per item"></canvas>
+        </div>
+        <div class="table-scroll" role="region" aria-label="Promised versus actual uses table" tabindex="0">
+          <table class="data-table">
+            <caption>Promised vs. actual uses for {{ month_label }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Promised</th>
+                <th scope="col">Actual</th>
+                <th scope="col">Cost / use</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in commitments %}
+                <tr>
+                  <td>{{ item.merchant }}</td>
+                  <td>{{ item.promised_uses }}</td>
+                  <td>{{ item.actual_uses }}</td>
+                  <td>{{ item.cost_per_use_formatted }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </figure>
+
+      <figure class="card" style="margin: 0;">
+        <figcaption><h2>Budget vs. spent</h2></figcaption>
+        <div class="chart-box">
+          <canvas id="budget-spent-chart" aria-label="Bar chart comparing monthly budget, tracked commitments, and projected total after recommendations"></canvas>
+        </div>
+        <h3 style="margin-block-start: 1.25rem;">Discretionary ratio bar</h3>
+        <div class="ratio-bar" role="img" aria-label="Suggested discretionary allocation bar">
+          {% for item in allocation.items %}
+            <div class="ratio-seg ratio-seg-{{ item.seg_index }}" style="inline-size: {{ item.pct_of_budget }}%;" title="{{ item.merchant }}: {{ item.suggested_formatted }}"></div>
+          {% endfor %}
+          <div class="ratio-seg ratio-seg-leftover" style="inline-size: {{ allocation.leftover_pct }}%;" title="Leftover: {{ allocation.leftover_formatted }}"></div>
+        </div>
+        <p class="hint" style="margin-block-start: 0.75rem;">
+          Suggested leftover: {{ allocation.leftover_formatted }} · CSV export unlocks in Phase 8.
+        </p>
+      </figure>
+    </div>
+
+    <section class="card" aria-labelledby="verdict-heading">
+      <h2 id="verdict-heading">Your month-end verdict</h2>
+      <p class="hint">Confirm your final usage counts and decide whether each membership felt worth keeping.</p>
+      <div class="stack">
+        {% for item in commitments %}
+          <article class="card card-soft">
+            <div class="meta-row">
+              <div>
+                <h3>{{ item.merchant }}</h3>
+                <div class="hint">{{ item.amount_formatted }} · Suggested: {{ item.recommendation }}</div>
+              </div>
+              <span class="badge {% if item.verdict_tone == 'good' %}badge-good{% elif item.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
+                {{ item.verdict }}
+              </span>
+            </div>
+            <div class="field-row" style="margin-block-start: 0.75rem;">
+              <div class="field" style="margin-block-end: 0;">
+                <span>Actual uses this month</span>
+                <div class="stepper" data-stepper data-min="0" data-max="60" data-promised="{{ item.promised_uses }}">
+                  <button type="button" class="stepper-btn" data-stepper-delta="-1" aria-label="Decrease {{ item.merchant }} uses">
+                    {% include "partials/icon.html" with name="minus" size=16 %}
+                  </button>
+                  <span class="stepper-value" data-stepper-value>{{ item.actual_uses }}</span>
+                  <input type="hidden" data-stepper-input value="{{ item.actual_uses }}">
+                  <button type="button" class="stepper-btn" data-stepper-delta="1" aria-label="Increase {{ item.merchant }} uses">
+                    {% include "partials/icon.html" with name="plus" size=16 %}
+                  </button>
+                </div>
+              </div>
+              <div class="field" style="margin-block-end: 0;">
+                <label for="renew-{{ item.slug }}">Renewal choice</label>
+                <select id="renew-{{ item.slug }}" name="renew_{{ item.slug }}">
+                  <option value="renew" {% if item.recommendation == "Renew" %}selected{% endif %}>Renew</option>
+                  <option value="downgrade" {% if item.recommendation == "Downgrade" %}selected{% endif %}>Downgrade</option>
+                  <option value="pause" {% if item.recommendation == "Pause" %}selected{% endif %}>Pause</option>
+                  <option value="cancel" {% if item.recommendation == "Cancel" %}selected{% endif %}>Cancel</option>
+                </select>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  {{ chart_payload|json_script:"report-chart-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{% static 'vendor/chart.umd.min.js' %}" defer></script>
+  <script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}
