@@ -1,20 +1,21 @@
 # UnRegret Progress
 
 ## Current Status
-- **Active Phase:** Phase 1 — Design system and clickable skin (awaiting Gate 1 review)
-- **Active Branch:** `phase/1-design-skin`
-- **Latest Tag:** `v0.0`
+- **Active Phase:** Phase 2 — Models, auth, and settings (awaiting Gate 2 review)
+- **Active Branch:** `phase/2-models-auth`
+- **Latest Tag:** `v0.1` (pushed `main`, `v0.0`, `v0.1` to `origin`)
 
 ## Completed
 - [x] **Phase 0 (`v0.0`):** Repo setup, `.gitignore`, Python 3.12 `venv/`, split settings, app skeletons, pure-Python `engine/`, `SPEC.md`, `AGENTS.md`, Antigravity rules, CI, and baseline checks.
-- [x] **Phase 1:**
-  - Wrote [phase-1-plan.md](./artifacts/phase-1-plan.md).
-  - Vendored self-hosted `DM Sans` fonts, `htmx.min.js`, `chart.umd.min.js`, and inline Lucide SVG icons (`templates/partials/icon.html`).
-  - Created `static/css/tokens.css`, `static/css/app.css`, `static/js/app.js`, and `static/js/charts.js` with strict flat palette, square controls (`border-radius: 0`), `4px` cards, WCAG AA contrast pairs, reduced-motion opt-ins, and print stylesheet.
-  - Built all 8 clickable skin screens with sample data (`config/skin_data.py`, `templates/skin/`) and HTMX partials.
-  - Added tests (`tests/test_skin.py`) and verified `pytest` (`13 passed`), `ruff`, `pip-audit`, and Chrome screenshots across `360px`, `768px`, and `1280px` (including fixing 6 spotted visual polish issues).
-  - Wrote [phase-1-walkthrough.md](./artifacts/phase-1-walkthrough.md).
+- [x] **Phase 1 (`v0.1`):** Flat design system (`tokens.css`, `app.css`), self-hosted `DM Sans` / `HTMX` / `Chart.js` / `Lucide` icons, and all 8 clickable sample-data screens verified at `360px`, `768px`, and `1280px`.
+- [x] **Phase 2:**
+  - Wrote [phase-2-plan.md](./artifacts/phase-2-plan.md) and [SCHEMA.md](./SCHEMA.md).
+  - Pinned `django-allauth[socialaccount]==65.22.1` and verified `pip-audit` clean.
+  - Implemented all models (`UserProfile`, `PreferenceWeight`, `Commitment`, `PromisePlan`, `UsageEvent`, `GmailConnection`, `MonthlyReview`, `MemoryNote`, `AiNote`, `PromptLog`, `Notification`) and migrations.
+  - Wired Google Sign-In (basic `openid`, `email`, `profile` scopes only), `DEBUG`-only dev login, 4-step onboarding, profile-driven dashboard, settings with INR `₹1,23,456` formatting, and atomic delete-my-data.
+  - Verified `pytest` (`21 passed`, including cross-user isolation and `DEBUG=False` guards), `ruff`, `makemigrations --check`, `pip-audit`, and Chrome screenshots across `360px`, `768px`, and `1280px`.
+  - Wrote [phase-2-walkthrough.md](./artifacts/phase-2-walkthrough.md).
 
 ## Next Up
-- Merge `phase/1-design-skin` into `main` and tag `v0.1` once Gate 1 is approved.
-- **Phase 2:** Implement database models, Google sign-in (`django-allauth` + DEBUG-only dev login), wired onboarding, settings, and delete-my-data.
+- Merge `phase/2-models-auth` into `main`, tag `v0.2`, and push to `origin` once Gate 2 is approved.
+- **Phase 3:** Commitment manual add/edit/close, promises, check-ins, 30-day timeline, and pure-Python `engine/` functions + unit tests.
