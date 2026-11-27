@@ -28,6 +28,9 @@ GROQ_MODEL_QUALITY: str = env.str("GROQ_MODEL_QUALITY", default="")
 FERNET_KEY: str = env.str("FERNET_KEY", default="")
 GOOGLE_CLIENT_ID: str = env.str("GOOGLE_CLIENT_ID", default="")
 GOOGLE_CLIENT_SECRET: str = env.str("GOOGLE_CLIENT_SECRET", default="")
+GOOGLE_OAUTH_CONFIGURED: bool = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+
+SITE_ID = 1
 
 INSTALLED_APPS: list[str] = [
     "django.contrib.admin",
@@ -36,6 +39,12 @@ INSTALLED_APPS: list[str] = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.sites",
+    # Authentication (Google Sign-In with basic openid/email/profile scopes only)
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     # Local domain apps (engine/ is pure Python and intentionally excluded here)
     "accounts",
     "ledger",
@@ -52,9 +61,40 @@ MIDDLEWARE: list[str] = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+AUTHENTICATION_BACKENDS: list[str] = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+
+LOGIN_URL = "/accounts/login/"
+LOGIN_REDIRECT_URL = "/accounts/post-login/"
+LOGOUT_REDIRECT_URL = "/accounts/login/"
+
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*"]
+ACCOUNT_EMAIL_VERIFICATION = "none"
+ACCOUNT_LOGOUT_ON_GET = False
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_LOGIN_ON_GET = False
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+
+_google_provider: dict[str, object] = {
+    "SCOPE": ["openid", "email", "profile"],
+    "AUTH_PARAMS": {"access_type": "online"},
+}
+if GOOGLE_OAUTH_CONFIGURED:
+    _google_provider["APP"] = {
+        "client_id": GOOGLE_CLIENT_ID,
+        "secret": GOOGLE_CLIENT_SECRET,
+        "key": "",
+    }
+
+SOCIALACCOUNT_PROVIDERS = {"google": _google_provider}
 
 ROOT_URLCONF = "config.urls"
 
