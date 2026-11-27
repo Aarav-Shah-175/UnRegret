@@ -1,0 +1,64 @@
+"""Smoke tests verifying project setup, feature flags, and basic routes."""
+
+import importlib
+
+import pytest
+from django.apps import apps
+from django.test import Client, override_settings
+
+
+def test_required_apps_installed() -> None:
+    """All domain Django apps are registered cleanly."""
+    expected = {"accounts", "ledger", "ai", "gmail_sync", "reports", "notifications"}
+    installed = {cfg.name for cfg in apps.get_app_configs()}
+    assert expected.issubset(installed)
+
+
+def test_home_renders_without_ai_or_gmail(client: Client) -> None:
+    """Landing status page renders cleanly when AI and Gmail are disabled."""
+    response = client.get("/")
+    assert response.status_code == 200
+    body = response.content.decode("utf-8")
+    assert "UnRegret" in body
+    assert "favicon.svg" in body
+    assert "does not provide financial, legal, or" in body
+
+
+def test_favicon_does_not_404(client: Client) -> None:
+    """Legacy /favicon.ico requests do not return 404."""
+    response = client.get("/favicon.ico")
+    assert response.status_code in (200, 204)
+
+
+def test_health_endpoint_defaults(client: Client) -> None:
+    """Health endpoint returns expected JSON payload with feature flags."""
+    response = client.get("/health/")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "app": "UnRegret",
+        "ai_enabled": False,
+        "gmail_enabled": False,
+    }
+
+
+@override_settings(APP_NAME="CalmLedger")
+def test_app_name_is_configurable(client: Client) -> None:
+    """Changing APP_NAME updates rendered output and health response."""
+    assert client.get("/health/").json()["app"] == "CalmLedger"
+    assert "CalmLedger" in client.get("/").content.decode("utf-8")
+
+
+def test_prod_settings_enforce_security_and_required_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Production settings require SECRET_KEY/ALLOWED_HOSTS and harden cookies/HTTPS."""
+    monkeypatch.setenv("SECRET_KEY", "prod-test-secret-value-long-enough")
+    monkeypatch.setenv("ALLOWED_HOSTS", "unregret.example.com")
+    prod = importlib.import_module("config.settings.prod")
+    importlib.reload(prod)
+    assert prod.DEBUG is False
+    assert prod.SESSION_COOKIE_SECURE is True
+    assert prod.CSRF_COOKIE_SECURE is True
+    assert prod.SECURE_SSL_REDIRECT is True
+    assert prod.X_FRAME_OPTIONS == "DENY"
