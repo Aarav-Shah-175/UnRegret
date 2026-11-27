@@ -25,3 +25,8 @@ def health_view(request: HttpRequest) -> JsonResponse:
             "gmail_enabled": settings.GMAIL_ENABLED,
         }
     )
+
+
+def favicon_view(request: HttpRequest) -> HttpResponse:
+    """Serve an empty 204 response for legacy /favicon.ico requests."""
+    return HttpResponse(status=204)

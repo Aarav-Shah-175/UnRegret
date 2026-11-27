@@ -20,7 +20,14 @@ def test_home_renders_without_ai_or_gmail(client: Client) -> None:
     assert response.status_code == 200
     body = response.content.decode("utf-8")
     assert "UnRegret" in body
+    assert "favicon.svg" in body
     assert "does not provide financial, legal, or" in body
+
+
+def test_favicon_does_not_404(client: Client) -> None:
+    """Legacy /favicon.ico requests do not return 404."""
+    response = client.get("/favicon.ico")
+    assert response.status_code in (200, 204)
 
 
 def test_health_endpoint_defaults(client: Client) -> None:
