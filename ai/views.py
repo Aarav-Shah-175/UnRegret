@@ -26,6 +26,7 @@ from ai.services import (
     get_pending_commitment_or_404,
     paste_and_queue_receipt,
 )
+from gmail_sync.services import get_connection_for_user
 from ledger.forms import CommitmentForm
 from ledger.models import Commitment, PromisePlan
 from ledger.services import update_commitment_for_user
@@ -34,16 +35,21 @@ from ledger.services import update_commitment_for_user
 @login_required
 def queue_list_view(request: HttpRequest) -> HttpResponse:
     """Render 'Check these' pending items and the 'Paste a receipt' form."""
+    profile = get_or_create_profile(request.user)
     queue_items = build_queue_view_data(request.user)
+    gmail_connection = get_connection_for_user(request.user)
     return render(
         request,
         "ai/queue.html",
         {
             "app_name": settings.APP_NAME,
             "active_nav": "queue",
+            "profile": profile,
             "queue_items": queue_items,
             "paste_form": PasteReceiptForm(),
             "ai_enabled": getattr(settings, "AI_ENABLED", False),
+            "gmail_enabled": getattr(settings, "GMAIL_ENABLED", False),
+            "gmail_connection": gmail_connection,
         },
     )
 

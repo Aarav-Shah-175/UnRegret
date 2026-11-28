@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Gmail Connection (Read-Only) — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'accounts:settings' %}">
+        {% include "partials/icon.html" with name="chevron-left" size=16 %}
+        <span>Back to Settings</span>
+      </a>
+      <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">Optional Gmail connection</h1>
+      <p class="page-subtitle">Read-only receipt detection (<code>gmail.readonly</code> only). Manual mode and receipt paste work 100% cleanly without it.</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{% url 'ai:queue' %}">Open Check-these queue</a>
+  </div>
+
+  <div class="stack">
+    <section class="card {% if connection and connection.status == 'expired' %}card-coral{% elif connection and connection.status == 'connected' %}card-green{% else %}card-teal{% endif %}" aria-labelledby="gmail-status-heading">
+      <div class="meta-row">
+        <div>
+          <h2 id="gmail-status-heading">Current status</h2>
+          <p class="hint" style="margin-block-end: 0;">
+            {% if not gmail_enabled %}
+              Optional Gmail sync is turned off (<code>GMAIL_ENABLED=false</code>).
+            {% elif not profile.can_connect_gmail %}
+              Manual-entry mode only because 18+ confirmation is not checked in <a href="{% url 'accounts:settings' %}">Settings</a>.
+            {% elif connection and connection.status == "connected" %}
+              Connected with read-only access{% if connection.last_sync %} · Last scanned {{ connection.last_sync|date:"M d, Y H:i" }}{% endif %}.
+            {% elif connection and connection.status == "expired" %}
+              Your read-only Gmail access expired or was revoked. Tap Reconnect whenever you want — your ledger keeps working cleanly.
+            {% elif connection and connection.status == "revoked" %}
+              Disconnected (stored token wiped). You can reconnect anytime.
+            {% else %}
+              Not connected yet. You stay in complete control.
+            {% endif %}
+          </p>
+        </div>
+
+        <span class="badge {% if connection and connection.status == 'connected' and gmail_enabled and profile.can_connect_gmail %}badge-good{% elif connection and connection.status == 'expired' %}badge-regret{% else %}badge-okay{% endif %}">
+          {% include "partials/icon.html" with name="mail" size=15 %}
+          <span>
+            {% if not gmail_enabled %}
+              Off (GMAIL_ENABLED=false)
+            {% elif not profile.can_connect_gmail %}
+              18+ required
+            {% elif connection and connection.status == "connected" %}
+              Connected (read-only)
+            {% elif connection and connection.status == "expired" %}
+              Reconnect needed
+            {% else %}
+              Not connected
+            {% endif %}
+          </span>
+        </span>
+      </div>
+
+      <div class="btn-row" style="margin-block-start: 1rem;">
+        {% if gmail_enabled and profile.can_connect_gmail %}
+          {% if connection and connection.status == "connected" %}
+            <form method="post" action="{% url 'gmail_sync:sync' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary">
+                {% include "partials/icon.html" with name="sparkles" size=18 %}
+                <span>Scan last 90 days into queue</span>
+              </button>
+            </form>
+            <form method="post" action="{% url 'gmail_sync:disconnect' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-secondary">Disconnect Gmail</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'gmail_sync:start' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary" {% if not oauth_configured %}disabled{% endif %}>
+                {% include "partials/icon.html" with name="mail" size=18 %}
+                <span>{% if connection and connection.status == "expired" %}Reconnect Gmail (read-only){% else %}Connect Gmail (read-only){% endif %}</span>
+              </button>
+            </form>
+            {% if not oauth_configured %}
+              <span class="hint">Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in <code>.env</code> to enable live Google consent.</span>
+            {% endif %}
+          {% endif %}
+        {% elif not profile.can_connect_gmail %}
+          <a class="btn btn-secondary" href="{% url 'accounts:settings' %}">Update 18+ confirmation in Settings</a>
+        {% endif %}
+        <a class="btn btn-ghost" href="{% url 'ai:queue' %}">Use Paste-a-receipt instead</a>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card" aria-labelledby="read-scope-heading">
+        <h2 id="read-scope-heading">What {{ app_name }} reads (and never touches)</h2>
+        <ul>
+          <li><strong>Reads only:</strong> bills, invoices, receipts, and subscription and renewal emails via the single read-only <code>gmail.readonly</code> permission.</li>
+          <li><strong>Never touches:</strong> never sends, replies to, edits, labels, or deletes any email in your inbox.</li>
+          <li><strong>Minimal data:</strong> full email bodies are discarded immediately after extraction — only extracted commitment fields, message ID, sender domain, and a redacted &le;200-char snippet go into <em>Check these</em>.</li>
+          <li><strong>Review before saving:</strong> nothing becomes an active commitment until you tap <strong>Confirm</strong>.</li>
+        </ul>
+      </section>
+
+      <section class="card card-soft" aria-labelledby="limited-use-heading">
+        <h2 id="limited-use-heading">Google Limited Use &amp; Testing limits</h2>
+        <p>
+          Gmail data is used strictly to power your own subscription and bill tracker — never for advertising, never for AI training, and humans do not read your messages.
+        </p>
+        <p class="hint" style="margin-block-end: 0;">
+          <strong>Note on Google Testing status:</strong> While this app is in Google Cloud <em>Testing</em> mode, only explicitly listed test users (up to 100) can connect, and consent grants expire automatically after 7 days until a full public Google security assessment &amp; verification is completed.
+        </p>
+      </section>
+    </div>
+
+    <section class="card card-coral" aria-labelledby="gmail-delete-heading">
+      <div class="meta-row">
+        <div>
+          <h2 id="gmail-delete-heading">Delete everything Gmail-related</h2>
+          <p class="hint" style="margin-block-end: 0;">
+            Revokes any stored Gmail token, removes your connection state, and permanently deletes all {{ gmail_item_count }} Gmail-imported item(s). Manual and pasted items stay untouched.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-danger"
+          commandfor="delete-gmail-dialog"
+          command="show-modal"
+        >
+          {% include "partials/icon.html" with name="trash" size=16 %}
+          <span>Delete all Gmail data</span>
+        </button>
+      </div>
+
+      <dialog id="delete-gmail-dialog" class="card dialog-card" aria-labelledby="delete-gmail-title">
+        <h2 id="delete-gmail-title">Erase all Gmail data?</h2>
+        <p class="hint">
+          This revokes read-only Gmail access and deletes your Gmail connection plus {{ gmail_item_count }} Gmail-sourced item(s). Manual commitments remain safe.
+        </p>
+        <form method="post" action="{% url 'gmail_sync:delete_data' %}" class="btn-row" style="margin-block-start: 1rem;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">Confirm erase Gmail data</button>
+          <button type="button" class="btn btn-ghost" commandfor="delete-gmail-dialog" command="close">Keep for now</button>
+        </form>
+      </dialog>
+    </section>
+  </div>
+{% endblock %}

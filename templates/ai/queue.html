@@ -15,6 +15,36 @@
   </div>
 
   <div class="stack">
+    {% if gmail_enabled and profile.can_connect_gmail %}
+      <section class="card {% if gmail_connection and gmail_connection.status == 'expired' %}card-coral{% else %}card-teal{% endif %}" aria-labelledby="queue-gmail-heading">
+        <div class="meta-row">
+          <div>
+            <h2 id="queue-gmail-heading" style="margin: 0 0 0.25rem;">Read-only Gmail scan</h2>
+            <p class="hint" style="margin: 0;">
+              {% if gmail_connection and gmail_connection.status == "connected" %}
+                Connected (<code>gmail.readonly</code>){% if gmail_connection.last_sync %} · Last scan {{ gmail_connection.last_sync|date:"M d, Y" }}{% endif %}.
+              {% elif gmail_connection and gmail_connection.status == "expired" %}
+                Your Gmail permission expired — please reconnect so automatic receipt scanning works again.
+              {% else %}
+                Optional: connect read-only Gmail to pull bills and renewals from the last 90 days into this queue.
+              {% endif %}
+            </p>
+          </div>
+          <div class="btn-row">
+            {% if gmail_connection and gmail_connection.status == "connected" %}
+              <form method="post" action="{% url 'gmail_sync:sync' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-sm">Scan Gmail now</button>
+              </form>
+            {% endif %}
+            <a class="btn btn-ghost btn-sm" href="{% url 'gmail_sync:connect' %}">
+              {% if gmail_connection and gmail_connection.status == "expired" %}Reconnect Gmail{% else %}Gmail settings{% endif %}
+            </a>
+          </div>
+        </div>
+      </section>
+    {% endif %}
+
     <section aria-labelledby="queue-list-heading">
       <div class="meta-row" style="margin-block-end: 0.75rem;">
         <h2 id="queue-list-heading" style="margin: 0;">Waiting for your tap ({{ queue_items|length }})</h2>
