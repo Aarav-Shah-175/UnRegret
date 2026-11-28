@@ -130,7 +130,7 @@ def test_question_etiquette_caps_cooldowns_and_skip_checkin() -> None:
 def test_scheduler_idempotent_checkin_regret_renewal_and_console_email() -> None:
     """run_scheduled_jobs sends calm digest email and avoids duplicates across 15-min runs."""
     _, user = _signed_in_client("sched@example.com")
-    ref_now = datetime(2026, 12, 1, 14, 0, tzinfo=UTC)
+    ref_now = datetime(2026, 12, 10, 14, 0, tzinfo=UTC)
     today = ref_now.date()
 
     gym = Commitment.objects.create(
@@ -172,8 +172,8 @@ def test_scheduler_idempotent_checkin_regret_renewal_and_console_email() -> None
 def test_quiet_hours_defers_notifications_and_settings_disables_email() -> None:
     """Quiet hours hold emails until awake hours, and email toggle switches to in-app only."""
     client, user = _signed_in_client("quiet@example.com")
-    night_now = datetime(2026, 12, 1, 23, 30, tzinfo=UTC)
-    morning_now = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
+    night_now = datetime(2026, 12, 10, 23, 30, tzinfo=UTC)
+    morning_now = datetime(2026, 12, 11, 9, 0, tzinfo=UTC)
     today = night_now.date()
 
     item = Commitment.objects.create(
