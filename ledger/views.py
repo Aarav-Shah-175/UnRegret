@@ -21,6 +21,7 @@ from ledger.services import (
     set_promise_plan,
     summarize_commitment,
     summarize_commitments,
+    summarize_user_dashboard,
     update_commitment_for_user,
 )
 
@@ -240,15 +241,18 @@ def commitment_checkin_view(request: HttpRequest, pk: int) -> HttpResponse:
     recent_events = commitment.usage_events.order_by("-date", "-created_at")[:12]
 
     if request.headers.get("HX-Request") == "true":
+        dashboard = summarize_user_dashboard(request.user) if surface == "dashboard" else None
+        dashboard = summarize_user_dashboard(request.user) if surface == "dashboard" else None
         return render(
             request,
-            "ledger/partials/checkin_widget.html",
+            "ledger/partials/checkin_htmx_response.html",
             {
                 "summary": summary,
                 "commitment": commitment,
                 "feedback_message": feedback_message,
                 "surface": surface,
                 "recent_events": recent_events,
+                "dashboard": dashboard,
             },
         )
 

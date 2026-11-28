@@ -1,0 +1,7 @@
+{% include "ledger/partials/checkin_widget.html" %}
+{% if surface == "detail" %}
+  {% include "ledger/partials/detail_regret_banner.html" with hx_oob=True %}
+  {% include "ledger/partials/detail_history_card.html" with hx_oob=True %}
+{% elif surface == "dashboard" and dashboard %}
+  {% include "ledger/partials/dashboard_alerts_card.html" with hx_oob=True %}
+{% endif %}

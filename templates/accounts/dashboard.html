@@ -57,34 +57,7 @@
       </section>
     {% endif %}
 
-    {% if dashboard.regret_alerts %}
-      <section class="card card-coral" aria-labelledby="alerts-heading">
-        <div class="meta-row">
-          <h2 id="alerts-heading">Regret windows open now</h2>
-          <span class="deadline-chip deadline-chip-urgent">
-            {% include "partials/icon.html" with name="alert" size=16 %}
-            <span>{{ dashboard.regret_alerts|length }} within 30 days</span>
-          </span>
-        </div>
-        <ul class="plain-list">
-          {% for item in dashboard.regret_alerts %}
-            <li class="meta-row">
-              <div>
-                <strong><a href="{% url 'ledger:detail' item.commitment.pk %}">{{ item.commitment.merchant }}</a></strong>
-                <div class="hint">{{ item.regret_alert.detail }}</div>
-              </div>
-              <div class="btn-row">
-                <span class="deadline-chip {% if item.regret_alert.days_left <= 7 %}deadline-chip-urgent{% endif %}">
-                  {% include "partials/icon.html" with name="clock" size=15 %}
-                  <span>{{ item.regret_alert.headline }}</span>
-                </span>
-                <a class="btn btn-secondary btn-sm" href="{% url 'ledger:detail' item.commitment.pk %}">Review</a>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      </section>
-    {% endif %}
+    {% include "ledger/partials/dashboard_alerts_card.html" %}
 
     <div class="grid-2">
       {% if show_track %}

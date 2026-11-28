@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
@@ -63,11 +63,12 @@ def login_view(request: HttpRequest) -> HttpResponse:
     )
 
 
-@require_POST
 def dev_login_view(request: HttpRequest) -> HttpResponse:
     """Sign in a local dev user when DEBUG=True; strictly disabled in production."""
     if not settings.DEBUG:
         raise Http404("Not found")
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
 
     form = DevLoginForm(request.POST)
     if not form.is_valid():

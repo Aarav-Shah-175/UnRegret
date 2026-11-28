@@ -1,0 +1,21 @@
+<div id="detail-regret-banner" {% if hx_oob %}hx-swap-oob="outerHTML"{% endif %}>
+  {% if summary.regret_alert %}
+    <section class="card {% if summary.regret_alert.urgency in 'critical,urgent' %}card-coral{% else %}card-soft{% endif %}" aria-labelledby="regret-alert-heading">
+      <div class="meta-row">
+        <div>
+          <h2 id="regret-alert-heading">{{ summary.regret_alert.headline }}</h2>
+          <p style="margin-block-end: 0;">{{ summary.regret_alert.detail }}</p>
+        </div>
+        <span class="deadline-chip {% if summary.regret_alert.urgency in 'critical,urgent' %}deadline-chip-urgent{% endif %}">
+          {% include "partials/icon.html" with name="calendar" size=15 %}
+          <span>Cancel by {{ commitment.cancel_deadline|date:"M d, Y" }}</span>
+        </span>
+      </div>
+      {% if commitment.cancel_url %}
+        <div style="margin-block-start: 0.75rem;">
+          <a class="btn btn-secondary btn-sm" href="{{ commitment.cancel_url }}" target="_blank" rel="noopener noreferrer">Open cancellation link</a>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>

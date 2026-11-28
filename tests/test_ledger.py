@@ -134,6 +134,8 @@ def test_edit_htmx_checkin_and_close_commitment(client: Client) -> None:
     body = htmx_yes.content.decode("utf-8")
     assert "checkin-card" in body
     assert "1 / 10 days" in body
+    assert 'id="detail-history-card"' in body
+    assert 'hx-swap-oob="outerHTML"' in body
     assert UsageEvent.objects.filter(commitment=commitment).count() == 1
 
     no_resp = client.post(
