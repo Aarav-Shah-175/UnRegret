@@ -67,7 +67,7 @@
           </a>
         </li>
         <li>
-          <a class="nav-link" href="{% url 'skin_queue' %}" {% if active_nav == "queue" %}aria-current="page"{% endif %}>
+          <a class="nav-link" href="{% if request.user.is_authenticated %}{% url 'ai:queue' %}{% else %}{% url 'skin_queue' %}{% endif %}" {% if active_nav == "queue" %}aria-current="page"{% endif %}>
             {% include "partials/icon.html" with name="inbox" size=20 %}
             <span>Check</span>
           </a>
