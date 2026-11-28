@@ -226,6 +226,7 @@ MAILERS = {
     )
 }
 DEFAULT_FROM_EMAIL: str = env.str("DEFAULT_FROM_EMAIL", default="noreply@example.com")
+SCHEDULER_TOKEN: str = env.str("SCHEDULER_TOKEN", default="")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
