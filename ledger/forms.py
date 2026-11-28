@@ -129,6 +129,7 @@ class CheckinForm(forms.Form):
             ("yes", "Yes"),
             ("no", "No"),
             ("count", "How many times"),
+            ("skip", "Skip for now"),
         ]
     )
     count = forms.IntegerField(required=False, min_value=1, max_value=60, initial=1)

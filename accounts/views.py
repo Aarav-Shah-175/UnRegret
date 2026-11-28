@@ -201,6 +201,7 @@ def settings_view(request: HttpRequest) -> HttpResponse:
                 "quiet_hours_start": profile.quiet_hours_start,
                 "quiet_hours_end": profile.quiet_hours_end,
                 "ask_less": profile.ask_less,
+                "email_reminders_enabled": profile.email_reminders_enabled,
                 "age_confirmed": profile.age_confirmed,
             }
         )

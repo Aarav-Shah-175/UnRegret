@@ -1,0 +1,51 @@
+<article
+  id="notification-{{ item.pk }}"
+  class="card {% if item.read_at %}card-soft{% elif item.kind == 'regret_window' or item.kind == 'gmail_reconnect' %}card-coral{% else %}card-teal{% endif %}"
+  aria-labelledby="notif-title-{{ item.pk }}"
+>
+  <div class="meta-row">
+    <div>
+      <h2 id="notif-title-{{ item.pk }}" style="margin-block-end: 0.25rem;">
+        {{ item.payload.title|default:item.get_kind_display }}
+      </h2>
+      <p class="hint" style="margin-block-end: 0.4rem;">
+        {{ item.get_kind_display }} · Due {{ item.due_at|date:"M d, Y H:i" }}
+        {% if item.sent_at %} · Delivered{% else %} · Waiting for quiet hours to end{% endif %}
+      </p>
+    </div>
+    <span class="badge {% if item.read_at %}badge-okay{% elif item.kind == 'regret_window' %}badge-regret{% else %}badge-good{% endif %}">
+      {% if item.read_at %}Read{% else %}Unread{% endif %}
+    </span>
+  </div>
+
+  {% if item.payload.body %}
+    <p>{{ item.payload.body }}</p>
+  {% endif %}
+
+  <div class="btn-row">
+    {% if item.payload.action_url %}
+      <a class="btn btn-secondary btn-sm" href="{{ item.payload.action_url }}">
+        {{ item.payload.action_label|default:"Open item" }}
+      </a>
+    {% endif %}
+    {% if not item.read_at %}
+      <form
+        method="post"
+        action="{% url 'notifications:mark_read' item.pk %}"
+        hx-post="{% url 'notifications:mark_read' item.pk %}"
+        hx-target="#notification-{{ item.pk }}"
+        hx-swap="outerHTML"
+      >
+        {% csrf_token %}
+        <button type="submit" class="btn btn-ghost btn-sm">Mark read</button>
+      </form>
+    {% endif %}
+  </div>
+</article>
+
+{% if oob_badge %}
+  <span id="nav-unread-badge" hx-swap-oob="outerHTML" class="badge {% if unread_count %}badge-regret{% else %}badge-okay{% endif %}">
+    {{ unread_count }} unread
+  </span>
+  <span id="header-alerts-label" hx-swap-oob="outerHTML">Alerts{% if unread_count %} ({{ unread_count }}){% endif %}</span>
+{% endif %}

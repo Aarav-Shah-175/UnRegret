@@ -60,6 +60,8 @@ class UserProfile(models.Model):
     quiet_hours_end = models.TimeField(default=time(8, 0))
     age_confirmed = models.BooleanField(default=False)
     ask_less = models.BooleanField(default=False)
+    email_reminders_enabled = models.BooleanField(default=True)
+    next_reminder_at = models.DateTimeField(null=True, blank=True)
     onboarding_completed = models.BooleanField(default=False)
     onboarding_step = models.PositiveSmallIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -1,9 +1,9 @@
 # UnRegret Progress
 
 ## Current Status
-- **Active Phase:** Phase 6 — Feature-flagged read-only Gmail connection (awaiting Gate 6 review & optional live Gmail API / Fernet setup)
-- **Active Branch:** `phase/6-gmail-sync`
-- **Latest Tag:** `v0.5` (pushed `main`, `v0.0`–`v0.5` to `origin`; live Groq `openai/gpt-oss-20b` & `openai/gpt-oss-120b` verified)
+- **Active Phase:** Phase 7 — Scheduler, question etiquette, and calm notifications (awaiting Gate 7 review & optional live Brevo `.env` verification)
+- **Active Branch:** `phase/7-notifications`
+- **Latest Tag:** `v0.6` (pushed `main`, `v0.0`–`v0.6` to `origin`)
 
 ## Completed
 - [x] **Phase 0 (`v0.0`):** Repo setup, `.gitignore`, Python 3.12 `venv/`, split settings, app skeletons, pure-Python `engine/`, `SPEC.md`, `AGENTS.md`, Antigravity rules, CI, and baseline checks.
@@ -17,13 +17,18 @@
   - Built 55-sample golden evaluation dataset (`tests/golden/receipts.json`) + `ai/eval.py` (`100.0%` field accuracy, `0` PII leaks, `0` injection breaches).
   - Built `"Check these"` & `"Paste a receipt"` queue (`/check/`), `"What I remember about you"` memory editor (`/memory/`), and wired detail buddy questions through the gateway.
   - Verified `65 passed` in `pytest` (including cross-user `404` isolation and mocked Groq retries/number-checks), `ruff`, `pre-commit`, `pip-audit`, and Chrome screenshots at `360px`, `768px`, and `1280px`, and wrote [phase-5-walkthrough.md](./artifacts/phase-5-walkthrough.md).
-- [x] **Phase 6:**
+- [x] **Phase 6 (`v0.6`):**
   - Wrote [phase-6-plan.md](./artifacts/phase-6-plan.md), audited package release ages (>= 2 weeks old), and pinned `google-api-python-client==2.202.0`, `google-auth==2.62.2`, and `google-auth-oauthlib==1.5.0` (`pip-audit` clean).
-  - Implemented `gmail_sync/crypto.py` (strict `FERNET_KEY` Fernet encryption for stored refresh tokens) and `gmail_sync/services.py` (incremental `gmail.readonly` OAuth with PKCE `code_verifier` session binding, `18+` and `GMAIL_ENABLED` gates, last-90-day sync with immediate raw-body discard + redacted `<=200`-char snippets, expired-token handling, best-effort remote revoke, and full `"Delete everything Gmail-related"`).
+  - Implemented `gmail_sync/crypto.py` (strict `FERNET_KEY` Fernet encryption for stored refresh tokens) and `gmail_sync/services.py` (incremental `gmail.readonly` OAuth with PKCE `code_verifier` session binding, `scopes=None` callback support for incremental `openid`/`email`/`profile` union + strict `gmail.readonly` check, `18+` and `GMAIL_ENABLED` gates, last-90-day sync with immediate raw-body discard + redacted `<=200`-char snippets, expired-token handling, best-effort remote revoke, and full `"Delete everything Gmail-related"`).
   - Built `/gmail/connect/`, Settings Gmail card, Check-these Gmail sync banner, Google Limited Use + Testing-status disclosures, and `<dialog id="delete-gmail-dialog">`.
   - Added 7 integration/crypto/sync tests (`tests/test_gmail_sync.py`), ran full Chrome responsive QA (`360px`, `768px`, `1280px`), and wrote [phase-6-walkthrough.md](./artifacts/phase-6-walkthrough.md).
+- [x] **Phase 7:**
+  - Wrote [phase-7-plan.md](./artifacts/phase-7-plan.md) and documented local/hosted 15-minute scheduling in [SCHEDULER.md](./SCHEDULER.md).
+  - Added `UserProfile.email_reminders_enabled` & `next_reminder_at` (`accounts/migrations/0002_...`), Settings email reminder toggle, `notifications/cadence.py` (pure intervals & overnight quiet hours), `notifications/etiquette.py` (daily caps, skip cooldowns, no consecutive repeat, `ask_less`), and `"Skip for now"` check-in support.
+  - Built idempotent `python manage.py run_scheduled_jobs` (`checkins`, `regret_window`, `renewal`, optional `gmail_sync`, `memory` summarization, and quiet-hours-safe Django 6.1 `MAILERS` digest email supporting `console` offline and Brevo SMTP via `.env`).
+  - Built `/notifications/` inbox + HTMX live `Mark read` OOB badge/header counter sync, `UNREAD_NOTIFICATIONS_COUNT`, 7 test suites (`tests/test_notifications.py`), Chrome QA (`360px`, `768px`, `1280px`), and [phase-7-walkthrough.md](./artifacts/phase-7-walkthrough.md).
 
 ## Next Up
-- User optionally sets `FERNET_KEY`, enables the Gmail API + `gmail.readonly` scope + test users in Google Cloud Console, and sets `GMAIL_ENABLED=true` via **NEED FROM YOU** steps (manual & paste modes remain 100% functional without it).
-- Merge `phase/6-gmail-sync` into `main`, tag `v0.6`, and push to `origin` once Gate 6 is approved.
-- **Phase 7:** Check-in scheduler & calm notifications (`notifications` management command, quiet hours & `"ask me less"`, `next_reminder_at`).
+- User fills Brevo SMTP values in `.env` via **NEED FROM YOU** steps (or keeps `console` backend locally) and picks a 15-minute scheduler trigger.
+- Merge `phase/7-notifications` into `main`, tag `v0.7`, and push to `origin` once Gate 7 is approved.
+- **Phase 8:** Monthly report (`reports/`), final month-end user inputs, renewal decisions, Chart.js charts, print stylesheet, and CSV export.

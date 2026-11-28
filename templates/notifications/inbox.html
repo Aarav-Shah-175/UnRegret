@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Reminders &amp; Alerts — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Reminders &amp; alerts</h1>
+      <p class="page-subtitle">
+        Calm check-ins, cancel windows, and renewal nudges — always respecting quiet hours ({{ profile.quiet_hours_start|time:"H:i" }}–{{ profile.quiet_hours_end|time:"H:i" }}).
+      </p>
+    </div>
+    <div class="btn-row">
+      <span id="nav-unread-badge" class="badge {% if unread_count %}badge-regret{% else %}badge-okay{% endif %}">
+        {{ unread_count }} unread
+      </span>
+      {% if unread_count %}
+        <form method="post" action="{% url 'notifications:mark_all_read' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary btn-sm">Mark all read</button>
+        </form>
+      {% endif %}
+      <a class="btn btn-ghost btn-sm" href="{% url 'accounts:settings' %}">Reminder settings</a>
+    </div>
+  </div>
+
+  <div class="stack">
+    <section class="card card-soft" aria-labelledby="cadence-summary-heading">
+      <div class="meta-row">
+        <div>
+          <h2 id="cadence-summary-heading" style="margin-block-end: 0.25rem;">Your notification rhythm</h2>
+          <p class="hint" style="margin-block-end: 0;">
+            Check-ins: {{ profile.get_check_in_frequency_display }}{% if profile.ask_less %} (Ask-less slower pace on){% endif %}
+            · Emails: {% if profile.email_reminders_enabled %}Enabled outside quiet hours{% else %}In-app only{% endif %}
+            {% if profile.next_reminder_at %} · Next check-in after {{ profile.next_reminder_at|date:"M d, Y H:i" }}{% endif %}.
+          </p>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="{% url 'accounts:settings' %}">Change cadence</a>
+      </div>
+    </section>
+
+    {% if notifications %}
+      {% for item in notifications %}
+        {% include "notifications/partials/notification_item.html" %}
+      {% endfor %}
+    {% else %}
+      <section class="card empty-state" aria-labelledby="no-notifs-heading">
+        {% include "partials/illustration_empty.html" %}
+        <h2 id="no-notifs-heading">No reminders waiting right now</h2>
+        <p>You are all caught up. When cancel deadlines, check-ins, or renewals approach, they appear calmly here.</p>
+        <a class="btn btn-primary" href="{% url 'home' %}">Back to Dashboard</a>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
