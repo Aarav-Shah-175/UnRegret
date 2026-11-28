@@ -16,6 +16,7 @@ from django.test import override_settings
 from ai.eval import evaluate_golden_dataset
 from ai.gateway import (
     extract_bill,
+    is_reasoning_model,
     phrase_note,
     summarize_memory,
     supports_json_schema,
@@ -100,11 +101,15 @@ def test_number_checker_validates_facts_and_rejects_hallucinations() -> None:
 
 
 def test_strict_schema_builder_and_model_capability_detection() -> None:
-    """Verify Groq capability detection separates json_schema vs json_object models."""
+    """Verify Groq capability detection separates json_schema/reasoning vs json_object models."""
     assert supports_json_schema("openai/gpt-oss-20b") is True
     assert supports_json_schema("meta-llama/llama-4-scout-17b-16e-instruct") is True
     assert supports_json_schema("llama-3.1-8b-instant") is False
     assert supports_json_schema("llama-3.3-70b-versatile") is False
+
+    assert is_reasoning_model("openai/gpt-oss-20b") is True
+    assert is_reasoning_model("openai/gpt-oss-120b") is True
+    assert is_reasoning_model("llama-3.3-70b-versatile") is False
 
     strict = build_groq_strict_schema(ExtractedBillSchema, "extracted_bill")
     assert strict["type"] == "json_schema"
@@ -152,6 +157,9 @@ def test_extract_bill_retry_once_and_prompt_injection_delimiters() -> None:
     assert "<UNTRUSTED_BILL_TEXT>" in str(sent_call["messages"])
     assert "user@example.com" not in str(sent_call["messages"])
     assert sent_call["response_format"]["type"] == "json_schema"  # type: ignore[index]
+    assert sent_call["max_completion_tokens"] == 2048
+    assert sent_call["reasoning_effort"] == "low"
+    assert "max_tokens" not in sent_call
 
 
 def test_phrase_note_number_check_failure_falls_back_cleanly(
@@ -187,6 +195,8 @@ def test_phrase_note_number_check_failure_falls_back_cleanly(
     assert res.source == "template_fallback"
     assert res.note == "4 of 10 planned days logged for StreamBox."
     assert fake_client._completions.calls[0]["response_format"] == {"type": "json_object"}
+    assert fake_client._completions.calls[0]["max_tokens"] == 260
+    assert "reasoning_effort" not in fake_client._completions.calls[0]
     assert "SECRET_PHRASE_SHOULD_NOT_LOG" not in caplog.text
 
 

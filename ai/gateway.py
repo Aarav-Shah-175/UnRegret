@@ -46,6 +46,12 @@ JSON_SCHEMA_CAPABLE_PREFIXES: tuple[str, ...] = (
     "moonshotai/kimi-k2-instruct",
 )
 
+REASONING_MODEL_PREFIXES: tuple[str, ...] = (
+    "openai/gpt-oss-",
+    "qwen/qwen3-",
+    "deepseek-r1-",
+)
+
 _DISTRESS_RE = re.compile(
     r"\b(?:hopeless|give up|can'?t cope|suicid|end it all|ruined my life|"
     r"desperate|worthless|drowning in debt|panic attack)\b",
@@ -117,6 +123,18 @@ def supports_json_schema(model_id: str) -> bool:
     return any(normalized.startswith(prefix) for prefix in JSON_SCHEMA_CAPABLE_PREFIXES)
 
 
+def is_reasoning_model(model_id: str) -> bool:
+    """Return True for reasoning models whose hidden thinking shares output tokens."""
+    normalized = model_id.strip().lower()
+    return any(normalized.startswith(prefix) for prefix in REASONING_MODEL_PREFIXES)
+
+
+def _estimate_quota_tokens(model_id: str, base_tokens: int) -> int:
+    if is_reasoning_model(model_id):
+        return max(base_tokens, 1600)
+    return base_tokens
+
+
 def _get_groq_client(explicit_client: Any | None = None) -> Any | None:
     if explicit_client is not None:
         return explicit_client
@@ -140,6 +158,7 @@ def _invoke_structured_completion(
     schema_name: str,
     temperature: float,
     max_tokens: int,
+    estimated_tokens: int,
     user_id: int | None,
 ) -> tuple[BaseModel | None, str]:
     """Call Groq with JSON-schema or JSON mode, validate with Pydantic, retry once."""
@@ -150,25 +169,32 @@ def _invoke_structured_completion(
         if use_schema
         else {"type": "json_object"}
     )
+    reasoning = is_reasoning_model(model_id)
+
+    request_kwargs: dict[str, Any] = {
+        "model": model_id,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_payload},
+        ],
+        "temperature": temperature,
+        "response_format": response_format,
+    }
+    if reasoning:
+        request_kwargs["max_completion_tokens"] = max(max_tokens, 2048)
+        request_kwargs["reasoning_effort"] = "low"
+    else:
+        request_kwargs["max_tokens"] = max_tokens
 
     for attempt in (1, 2):
         started = time.monotonic()
         try:
-            completion = client.chat.completions.create(
-                model=model_id,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_payload},
-                ],
-                temperature=temperature,
-                max_tokens=max_tokens,
-                response_format=response_format,
-            )
+            completion = client.chat.completions.create(**request_kwargs)
             latency_ms = round((time.monotonic() - started) * 1000)
             usage = getattr(completion, "usage", None)
             actual_tokens = int(getattr(usage, "total_tokens", 0) or 0)
             if actual_tokens > 0:
-                delta = actual_tokens - 800
+                delta = actual_tokens - estimated_tokens
                 if delta != 0:
                     record_token_usage(delta_tokens=delta)
 
@@ -258,7 +284,8 @@ def extract_bill(
         except ValidationError:
             pass
 
-    allowed, reason = check_and_reserve_quota(user_id, estimated_tokens=700)
+    estimated_tokens = _estimate_quota_tokens(model_id, 700)
+    allowed, reason = check_and_reserve_quota(user_id, estimated_tokens=estimated_tokens)
     if not allowed:
         logger.info("ai_gateway_rate_limited task=extract_bill reason=%s", reason)
         return BillExtractionResult(
@@ -282,6 +309,7 @@ def extract_bill(
         schema_name="extracted_bill",
         temperature=0.0,
         max_tokens=320,
+        estimated_tokens=estimated_tokens,
         user_id=user_id,
     )
     if isinstance(parsed, ExtractedBillSchema):
@@ -375,7 +403,8 @@ def phrase_note(
         except ValidationError:
             pass
 
-    allowed, reason = check_and_reserve_quota(user_id, estimated_tokens=750)
+    estimated_tokens = _estimate_quota_tokens(model_id, 750)
+    allowed, reason = check_and_reserve_quota(user_id, estimated_tokens=estimated_tokens)
     if not allowed:
         logger.info("ai_gateway_rate_limited task=phrase_note reason=%s", reason)
         return fallback
@@ -395,6 +424,7 @@ def phrase_note(
         schema_name="phrased_note",
         temperature=0.3,
         max_tokens=260,
+        estimated_tokens=estimated_tokens,
         user_id=user_id,
     )
     if isinstance(parsed, PhrasedNoteSchema):
@@ -445,7 +475,8 @@ def summarize_memory(
     if groq_client is None:
         return fallback
 
-    allowed, reason = check_and_reserve_quota(user_id, estimated_tokens=700)
+    estimated_tokens = _estimate_quota_tokens(model_id, 700)
+    allowed, reason = check_and_reserve_quota(user_id, estimated_tokens=estimated_tokens)
     if not allowed:
         logger.info("ai_gateway_rate_limited task=summarize_memory reason=%s", reason)
         return fallback
@@ -460,6 +491,7 @@ def summarize_memory(
         schema_name="memory_summary",
         temperature=0.0,
         max_tokens=240,
+        estimated_tokens=estimated_tokens,
         user_id=user_id,
     )
     if isinstance(parsed, MemorySummarySchema):

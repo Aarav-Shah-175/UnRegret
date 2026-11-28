@@ -10,7 +10,7 @@
 - **Single SDK Boundary (`ai/gateway.py` + `tests/test_ai_boundary.py`):**
   - Strictly the only file in the codebase allowed to import `groq`.
   - Exposes `extract_bill()`, `phrase_note()`, and `summarize_memory()`, reading `GROQ_MODEL_FAST` and `GROQ_MODEL_QUALITY` from env.
-  - Selects strict `json_schema` mode for Groq models supporting constrained decoding (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `meta-llama/llama-4-scout-17b-16e-instruct`, `meta-llama/llama-4-maverick-17b-128e-instruct`, `moonshotai/kimi-k2-instruct`) and `json_object` mode otherwise.
+  - Selects strict `json_schema` mode for Groq models supporting constrained decoding (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `meta-llama/llama-4-scout-17b-16e-instruct`, `meta-llama/llama-4-maverick-17b-128e-instruct`, `moonshotai/kimi-k2-instruct`) and `json_object` mode otherwise, and sets `max_completion_tokens >= 2048` + `reasoning_effort="low"` for reasoning models (`openai/gpt-oss-*`).
   - Validates every AI response against Pydantic schemas (`ai/schemas.py`), retries once on failure, and falls back to rules/templates on error, rate limit, or when `AI_ENABLED=false`.
   - Wraps untrusted text in `<UNTRUSTED_BILL_TEXT>...</UNTRUSTED_BILL_TEXT>` delimiters, passes zero tools and zero user memory to `extract_bill()`, logs call metadata only (never prompt or message text), and returns calm support resources if distress keywords appear.
 - **PII Redaction (`ai/redaction.py`):** Strips emails, phones (`+91`, international, US — ordered cleanly before card regex so `+` never lingers), UPI handles, masked/12–19 digit card/account numbers, and street addresses, and caps stored evidence snippets at `200` chars (`make_evidence_snippet`).
