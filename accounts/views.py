@@ -1,4 +1,6 @@
-"""HTTP views for auth, onboarding, settings, and account data deletion."""
+"""HTTP views for auth, onboarding, settings, privacy, export, and deletion."""
+
+import json
 
 from django.conf import settings
 from django.contrib import messages
@@ -20,6 +22,7 @@ from accounts.forms import (
 from accounts.services import (
     delete_user_account_data,
     dev_login_or_create_user,
+    export_user_data_payload,
     format_money,
     get_or_create_profile,
     save_onboarding_step,
@@ -249,3 +252,27 @@ def delete_data_view(request: HttpRequest) -> HttpResponse:
             "form": form,
         },
     )
+
+
+def privacy_view(request: HttpRequest) -> HttpResponse:
+    """Display plain-language privacy, consent, Limited Use, and AI disclosures."""
+    return render(
+        request,
+        "accounts/privacy.html",
+        {
+            "app_name": settings.APP_NAME,
+            "active_nav": "settings",
+        },
+    )
+
+
+@login_required
+def export_data_view(request: HttpRequest) -> HttpResponse:
+    """Download strictly request.user's own records as formatted JSON."""
+    payload = export_user_data_payload(request.user)
+    response = HttpResponse(
+        json.dumps(payload, indent=2),
+        content_type="application/json; charset=utf-8",
+    )
+    response["Content-Disposition"] = 'attachment; filename="unregret-data-export.json"'
+    return response

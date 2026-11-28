@@ -4,6 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="htmx-config" content='{"allowEval":false}'>
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
@@ -120,7 +121,11 @@
     <footer class="site-footer">
       <div class="site-footer-inner">
         <span>Guidance only — {{ app_name }} does not provide financial, legal, or professional advice.</span>
-        <span>AI: {% if AI_ENABLED %}On{% else %}Off (templates){% endif %} · Gmail: {% if GMAIL_ENABLED %}On{% else %}Off (manual){% endif %}</span>
+        <span>
+          <a href="{% url 'accounts:privacy' %}">Privacy &amp; Data</a>
+          · AI: {% if AI_ENABLED %}On{% else %}Off (templates){% endif %}
+          · Gmail: {% if GMAIL_ENABLED %}On{% else %}Off (manual){% endif %}
+        </span>
       </div>
     </footer>
   </div>

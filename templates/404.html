@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found — {{ app_name|default:"UnRegret" }}{% endblock %}
+
+{% block content %}
+  <section class="card empty-state" aria-labelledby="err-404-title">
+    <h1 id="err-404-title" tabindex="-1">We couldn't find that page</h1>
+    <p>The link may have moved, or that item may belong to a removed record.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{% url 'home' %}">Go to Dashboard</a>
+      <a class="btn btn-secondary" href="{% url 'accounts:privacy' %}">Privacy &amp; data</a>
+    </div>
+  </section>
+{% endblock %}

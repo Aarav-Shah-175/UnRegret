@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy &amp; Your Data — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Privacy &amp; your data</h1>
+      <p class="page-subtitle">Plain-language commitments on what {{ app_name }} saves, what it never touches, and your controls.</p>
+    </div>
+    {% if request.user.is_authenticated %}
+      <a class="btn btn-secondary btn-sm" href="{% url 'accounts:settings' %}">Back to Settings</a>
+    {% else %}
+      <a class="btn btn-secondary btn-sm" href="{% url 'accounts:login' %}">Back to Sign in</a>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <section class="card card-teal" aria-labelledby="privacy-stored-heading">
+      <h2 id="privacy-stored-heading">What {{ app_name }} stores</h2>
+      <ul>
+        <li><strong>Profile &amp; preferences:</strong> your chosen role, currency, monthly target budget, check-in cadence, quiet hours, and 18+ confirmation flag.</li>
+        <li><strong>Ledger records:</strong> only commitments you add manually, paste and confirm, or choose to import — plus your monthly usage goals, check-in logs, ratings, and verdicts.</li>
+        <li><strong>Editable memory:</strong> brief context notes shown in <a href="{% if request.user.is_authenticated %}{% url 'ai:memory' %}{% else %}{% url 'accounts:login' %}{% endif %}">What I remember</a> that you can edit or delete anytime.</li>
+      </ul>
+    </section>
+
+    <div class="grid-2">
+      <section class="card" aria-labelledby="privacy-gmail-heading">
+        <h2 id="privacy-gmail-heading">Optional Gmail access &amp; Limited Use</h2>
+        <p>
+          Gmail connection is strictly opt-in for adults 18+ after sign-in, and the full app works cleanly without connecting Gmail.
+        </p>
+        <ul>
+          <li><strong>Read-only permission:</strong> requests only <code>https://www.googleapis.com/auth/gmail.readonly</code> to search bills, invoices, receipts, and renewals.</li>
+          <li><strong>Never modifies email:</strong> never sends, replies, labels, deletes, or edits any message.</li>
+          <li><strong>No raw bodies saved:</strong> email text is processed in memory and discarded immediately — storing only sender domain, message ID, extracted fields, and a redacted &le;200-character snippet.</li>
+          <li><strong>Encrypted credentials:</strong> refresh tokens are Fernet-encrypted at rest (<code>FERNET_KEY</code>) and never included in exports.</li>
+          <li><strong>Google Limited Use:</strong> Gmail data powers your personal tracker only — never for advertising, never for AI model training, and humans do not read your email.</li>
+        </ul>
+      </section>
+
+      <section class="card card-soft" aria-labelledby="privacy-ai-heading">
+        <h2 id="privacy-ai-heading">Optional Groq AI &amp; PII redaction</h2>
+        <p>
+          {{ app_name }} computes every dollar/rupee figure, ratio, and score in deterministic Python code — never from an AI model.
+        </p>
+        <ul>
+          <li><strong>Automatic PII stripping:</strong> email addresses, phone numbers, UPI handles, card/account numbers, and street addresses are scrubbed before any external AI call.</li>
+          <li><strong>Untrusted text defense:</strong> pasted receipts and email snippets are wrapped as untrusted data with zero tools and strict schema checks.</li>
+          <li><strong>Works offline:</strong> turning off <code>AI_ENABLED</code> falls back to deterministic rules and templates everywhere.</li>
+          <li><strong>Guidance only:</strong> {{ app_name }} does not give financial, tax, or legal advice.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="card card-green" aria-labelledby="privacy-controls-heading">
+      <h2 id="privacy-controls-heading">Your data controls</h2>
+      <p>You can inspect, export, disconnect, or erase everything owned by your account whenever you choose:</p>
+      <div class="btn-row">
+        {% if request.user.is_authenticated %}
+          <a class="btn btn-primary" href="{% url 'accounts:export_data' %}">Download my data (JSON)</a>
+          <a class="btn btn-secondary" href="{% url 'gmail_sync:connect' %}">Gmail privacy controls</a>
+          <a class="btn btn-secondary" href="{% url 'ai:memory' %}">What I remember</a>
+          <a class="btn btn-danger" href="{% url 'accounts:delete_data' %}">Delete my data</a>
+        {% else %}
+          <a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in to manage your data</a>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+{% endblock %}

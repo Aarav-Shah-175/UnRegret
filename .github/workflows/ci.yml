@@ -38,3 +38,6 @@ jobs:
 
       - name: Run test suite
         run: pytest
+
+      - name: Audit Python dependencies
+        run: pip-audit

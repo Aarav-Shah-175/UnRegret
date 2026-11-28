@@ -156,6 +156,19 @@
       </div>
     </section>
 
+    <section class="card" aria-labelledby="export-privacy-heading">
+      <div class="meta-row">
+        <div>
+          <h2 id="export-privacy-heading">Export &amp; privacy</h2>
+          <p class="hint" style="margin-block-end: 0;">Download a complete JSON copy of your commitments, reviews, and notes anytime, or review plain-language Gmail &amp; AI privacy terms.</p>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn-secondary btn-sm" href="{% url 'accounts:export_data' %}">Export my data (JSON)</a>
+          <a class="btn btn-ghost btn-sm" href="{% url 'accounts:privacy' %}">Privacy &amp; consent</a>
+        </div>
+      </div>
+    </section>
+
     <section class="card card-coral" aria-labelledby="danger-heading">
       <h2 id="danger-heading">Delete my data</h2>
       <p>Permanently erase your account, profile, commitments, check-ins, reviews, and any memory or Gmail records.</p>

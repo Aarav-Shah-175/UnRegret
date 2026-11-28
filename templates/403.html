@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Access check — {{ app_name|default:"UnRegret" }}{% endblock %}
+
+{% block content %}
+  <section class="card card-coral empty-state" aria-labelledby="err-403-title">
+    <h1 id="err-403-title" tabindex="-1">Permission check failed</h1>
+    <p>Your session may have timed out or this form security check expired. Refreshing the page usually clears it up.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{% url 'home' %}">Back to Dashboard</a>
+      <a class="btn btn-secondary" href="{% url 'accounts:login' %}">Sign in</a>
+    </div>
+  </section>
+{% endblock %}
