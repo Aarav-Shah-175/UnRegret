@@ -47,4 +47,5 @@
   <span id="nav-unread-badge" hx-swap-oob="outerHTML" class="badge {% if unread_count %}badge-regret{% else %}badge-okay{% endif %}">
     {{ unread_count }} unread
   </span>
+  <span id="header-alerts-label" hx-swap-oob="outerHTML">Alerts{% if unread_count %} ({{ unread_count }}){% endif %}</span>
 {% endif %}

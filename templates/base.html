@@ -33,7 +33,7 @@
           {% if request.user.is_authenticated %}
             <a class="btn btn-secondary btn-sm" href="{% url 'notifications:inbox' %}">
               {% include "partials/icon.html" with name="bell" size=16 %}
-              <span>Alerts{% if UNREAD_NOTIFICATIONS_COUNT %} ({{ UNREAD_NOTIFICATIONS_COUNT }}){% endif %}</span>
+              <span id="header-alerts-label">Alerts{% if UNREAD_NOTIFICATIONS_COUNT %} ({{ UNREAD_NOTIFICATIONS_COUNT }}){% endif %}</span>
             </a>
             <a class="btn btn-secondary btn-sm" href="{% url 'accounts:onboarding' %}">Onboarding</a>
             <a class="btn btn-ghost btn-sm mobile-only" href="{% url 'accounts:settings' %}">

@@ -339,6 +339,7 @@ def test_dry_run_command_inbox_mark_read_and_cross_user_isolation() -> None:
     body = htmx_read.content.decode("utf-8")
     assert "Read" in body
     assert 'hx-swap-oob="outerHTML"' in body
+    assert 'id="header-alerts-label"' in body
 
     mark_all = client_a.post("/notifications/mark-all-read/")
     assert mark_all.status_code == 302
