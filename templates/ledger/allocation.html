@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Where is my money best spent? — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Where is my money best spent?</h1>
+      <p class="page-subtitle">
+        Rate how much each item matters to you (1 to 5). Shares follow your importance and worth score, capped at each item's real cost.
+      </p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{% url 'ledger:list' %}">
+      {% include "partials/icon.html" with name="ledger" size=16 %}
+      <span>Back to Ledger</span>
+    </a>
+  </div>
+
+  {% if data.rows %}
+    <form
+      method="post"
+      action="{% url 'ledger:allocation' %}"
+      class="stack"
+      data-allocation-app
+      data-currency="{{ data.profile.currency }}"
+      data-locale="{{ data.profile.locale }}"
+    >
+      {% csrf_token %}
+
+      {% if data.result.thin_data_note %}
+        <section class="card card-soft" role="note">
+          <p style="margin: 0;"><strong>Heads-up:</strong> {{ data.result.thin_data_note }}</p>
+        </section>
+      {% endif %}
+
+      <section class="card" aria-labelledby="ratio-heading">
+        <div class="field-row">
+          <div class="field" style="margin-block-end: 0;">
+            <label for="allocation-budget">Discretionary budget to split ({{ data.profile.currency }})</label>
+            <span id="alloc-budget-hint" class="hint">Defaults to your monthly budget (or total active commitments). Adjust to test scenarios.</span>
+            <input
+              class="input"
+              id="allocation-budget"
+              name="discretionary_budget"
+              type="number"
+              min="0"
+              step="100"
+              inputmode="decimal"
+              aria-describedby="alloc-budget-hint"
+              value="{{ data.discretionary_budget_value }}"
+            >
+          </div>
+          <div class="stack" style="align-self: end;">
+            <div class="meta-row">
+              <span>Suggested allocation</span>
+              <strong data-allocation-total>{{ data.total_allocated_formatted }}</strong>
+            </div>
+            <div class="meta-row">
+              <span>Leftover breathing room</span>
+              <strong data-allocation-leftover>{{ data.leftover_formatted }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <h2 id="ratio-heading" style="margin-block-start: 1.25rem;">Suggested split ratio</h2>
+        <div class="ratio-bar" data-ratio-bar role="img" aria-label="Budget allocation ratio bar across your commitments and leftover">
+          {% for row in data.rows %}
+            <div
+              class="ratio-seg ratio-seg-{{ row.seg_index }}"
+              data-seg-slug="item-{{ row.summary.commitment.pk }}"
+              style="inline-size: {{ row.pct_of_budget }}%;"
+              title="{{ row.summary.commitment.merchant }}: {{ row.suggested_formatted }}"
+            ></div>
+          {% endfor %}
+          <div
+            class="ratio-seg ratio-seg-leftover"
+            data-seg-leftover
+            style="inline-size: {{ data.leftover_pct }}%;"
+            title="Leftover: {{ data.leftover_formatted }}"
+          ></div>
+        </div>
+
+        <div class="ratio-legend">
+          {% for row in data.rows %}
+            <span class="legend-item">
+              <span class="legend-swatch ratio-seg-{{ row.seg_index }}" aria-hidden="true"></span>
+              <span>{{ row.summary.commitment.merchant }}</span>
+            </span>
+          {% endfor %}
+          <span class="legend-item">
+            <span class="legend-swatch ratio-seg-leftover" aria-hidden="true"></span>
+            <span>Leftover</span>
+          </span>
+        </div>
+
+        <p class="hint" style="margin-block-start: 0.75rem; margin-block-end: 0;">
+          Neutral across categories: numbers come strictly from your stated importance and measured worth score — not financial advice.
+        </p>
+      </section>
+
+      <section class="card-grid" aria-label="Item importance sliders">
+        {% for row in data.rows %}
+          <article class="card" data-alloc-item>
+            <div class="meta-row">
+              <h3><a href="{% url 'ledger:detail' row.summary.commitment.pk %}">{{ row.summary.commitment.merchant }}</a></h3>
+              <span class="badge badge-okay">Cost {{ row.cost_formatted }}/mo</span>
+            </div>
+            <p class="hint">
+              {{ row.summary.commitment.category }} · Worth {{ row.summary.worth.worth_score|floatformat:2 }} ({{ row.summary.verdict_label }})
+            </p>
+
+            <div class="field">
+              <div class="meta-row">
+                <label for="slider-{{ row.summary.commitment.pk }}">How much do you value this?</label>
+                <strong data-weight-display>{{ row.summary.preference_weight }} / 5</strong>
+              </div>
+              <input
+                id="slider-{{ row.summary.commitment.pk }}"
+                name="weight_{{ row.summary.commitment.pk }}"
+                class="flat-range"
+                type="range"
+                min="1"
+                max="5"
+                step="1"
+                value="{{ row.summary.preference_weight }}"
+                aria-valuetext="{{ row.summary.preference_weight }} out of 5"
+                data-weight-slider
+                data-slug="item-{{ row.summary.commitment.pk }}"
+                data-merchant="{{ row.summary.commitment.merchant }}"
+                data-worth="{{ row.summary.worth.worth_score }}"
+                data-cost="{{ row.summary.monthly_equivalent }}"
+              >
+            </div>
+
+            <div class="meta-row">
+              <span>Suggested share</span>
+              <strong data-share-display>{{ row.suggested_formatted }}</strong>
+            </div>
+            <p class="hint" data-pct-display style="margin-block-end: 0.25rem;">{{ row.pct_of_budget }}% of discretionary budget</p>
+            <p class="hint" data-explanation-display style="margin-block-end: 0;">{{ row.explanation }}</p>
+          </article>
+        {% endfor %}
+      </section>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">
+          {% include "partials/icon.html" with name="check" size=18 %}
+          <span>Save importance ratings</span>
+        </button>
+        <a class="btn btn-ghost" href="{% url 'ledger:list' %}">Return to Ledger</a>
+      </div>
+    </form>
+  {% else %}
+    <section class="card empty-state" aria-labelledby="empty-alloc-heading">
+      {% include "partials/illustration_empty.html" %}
+      <h2 id="empty-alloc-heading">No active recurring commitments yet</h2>
+      <p>Add a recurring subscription or membership first so we can suggest how to divide your discretionary budget.</p>
+      <a class="btn btn-primary" href="{% url 'ledger:add' %}">Add your first commitment</a>
+    </section>
+  {% endif %}
+{% endblock %}

@@ -1,15 +1,24 @@
 """HTTP views for the Regret Ledger, promises, check-ins, and commitment actions."""
 
+from decimal import Decimal, InvalidOperation
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.services import get_or_create_profile
-from engine import get_role_config
-from ledger.forms import CheckinForm, CommitmentForm, PromisePlanForm
+from engine import answer_template_question, get_role_config
+from ledger.forms import (
+    BuddyQuestionForm,
+    CheckinForm,
+    CommitmentForm,
+    PromisePlanForm,
+    RatingPreferenceForm,
+)
 from ledger.models import Commitment, PromisePlan
 from ledger.services import (
     close_commitment,
@@ -18,9 +27,12 @@ from ledger.services import (
     get_user_commitment_or_404,
     list_user_commitments,
     record_usage_checkin,
+    save_allocation_preferences,
+    set_commitment_preference_and_rating,
     set_promise_plan,
     summarize_commitment,
     summarize_commitments,
+    summarize_user_allocation,
     summarize_user_dashboard,
     update_commitment_for_user,
 )
@@ -40,12 +52,19 @@ def commitment_list_view(request: HttpRequest) -> HttpResponse:
     if scope_filter not in ("all", "personal", "business"):
         scope_filter = "all"
 
+    verdict_filter = request.GET.get("verdict", "all")
+    if verdict_filter not in ("all", "worth_it", "okay", "regret"):
+        verdict_filter = "all"
+
     commitments_qs = list_user_commitments(
         request.user,
         status_filter=status_filter,
         scope_filter=scope_filter,
     )
     summaries = summarize_commitments(commitments_qs, profile=profile)
+    if verdict_filter != "all":
+        summaries = [s for s in summaries if s.worth.verdict == verdict_filter]
+
     total_count = Commitment.objects.filter(user=request.user, confirmed=True).count()
     upcoming_timeline = get_upcoming_timeline(request.user, profile=profile, window_days=30)
 
@@ -60,6 +79,7 @@ def commitment_list_view(request: HttpRequest) -> HttpResponse:
             "summaries": summaries,
             "status_filter": status_filter,
             "scope_filter": scope_filter,
+            "verdict_filter": verdict_filter,
             "total_count": total_count,
             "upcoming_timeline": upcoming_timeline,
         },
@@ -287,3 +307,133 @@ def commitment_close_view(request: HttpRequest, pk: int) -> HttpResponse:
             f"Marked {commitment.merchant} as Renewed.",
         )
     return redirect("ledger:detail", pk=commitment.pk)
+
+
+@login_required
+@require_POST
+def commitment_rate_view(request: HttpRequest, pk: int) -> HttpResponse:
+    """Save optional importance weight (1-5) and 'was it worth it?' rating (1-5)."""
+    commitment = get_user_commitment_or_404(request.user, pk)
+    profile = get_or_create_profile(request.user)
+    form = RatingPreferenceForm(request.POST)
+
+    if form.is_valid():
+        weight = form.cleaned_data.get("preference_weight")
+        rating = form.cleaned_data.get("user_rating")
+        if weight is not None or rating is not None:
+            set_commitment_preference_and_rating(
+                request.user,
+                commitment,
+                preference_weight=weight,
+                user_rating=rating,
+            )
+            rating_status = f"Saved your feedback for {commitment.merchant}."
+        else:
+            rating_status = "No rating change submitted."
+    else:
+        rating_status = "Choose a rating between 1 and 5."
+
+    summary = summarize_commitment(commitment, profile=profile)
+    if request.headers.get("HX-Request") == "true":
+        return render(
+            request,
+            "ledger/partials/detail_worth_htmx_response.html",
+            {
+                "commitment": commitment,
+                "summary": summary,
+                "rating_status": rating_status,
+            },
+        )
+
+    messages.info(request, rating_status)
+    return redirect("ledger:detail", pk=commitment.pk)
+
+
+@login_required
+@require_POST
+def commitment_note_reply_view(request: HttpRequest, pk: int) -> HttpResponse:
+    """Answer one scoped item question or tap-reply using engine templates (no AI)."""
+    commitment = get_user_commitment_or_404(request.user, pk)
+    profile = get_or_create_profile(request.user)
+    summary = summarize_commitment(commitment, profile=profile)
+
+    form = BuddyQuestionForm(request.POST)
+    buddy_reply: str | None = None
+    if form.is_valid():
+        q = form.resolved_question()
+        if q:
+            buddy_reply = answer_template_question(
+                q,
+                note=summary.buddy_note,
+                recommendation=summary.recommendation,
+                worth=summary.worth,
+                merchant=commitment.merchant,
+            )
+
+    if request.headers.get("HX-Request") == "true":
+        return render(
+            request,
+            "ledger/partials/buddy_note_card.html",
+            {
+                "commitment": commitment,
+                "summary": summary,
+                "buddy_reply": buddy_reply,
+            },
+        )
+
+    if buddy_reply:
+        messages.info(request, buddy_reply)
+    return redirect("ledger:detail", pk=commitment.pk)
+
+
+def _parse_decimal_param(raw: str | None) -> Decimal | None:
+    if not raw:
+        return None
+    try:
+        val = Decimal(raw.strip())
+    except (InvalidOperation, ValueError):
+        return None
+    if val < Decimal("0"):
+        return Decimal("0.00")
+    return val
+
+
+@login_required
+def allocation_view(request: HttpRequest) -> HttpResponse:
+    """Display and persist discretionary budget allocation weights (1-5) for user."""
+    if request.method == "POST":
+        weights_by_id: dict[int, int] = {}
+        for key, value in request.POST.items():
+            if key.startswith("weight_"):
+                suffix = key.removeprefix("weight_")
+                if suffix.isdigit():
+                    try:
+                        weights_by_id[int(suffix)] = max(1, min(5, int(value)))
+                    except ValueError:
+                        continue
+        if weights_by_id:
+            save_allocation_preferences(request.user, weights_by_id=weights_by_id)
+            messages.success(
+                request,
+                "Saved your importance ratings. Your budget split stays updated across screens.",
+            )
+
+        budget_raw = request.POST.get("discretionary_budget", "").strip()
+        target_url = reverse("ledger:allocation")
+        parsed_budget = _parse_decimal_param(budget_raw)
+        if parsed_budget is not None:
+            target_url = f"{target_url}?budget={parsed_budget}"
+        return redirect(target_url)
+
+    custom_budget = _parse_decimal_param(request.GET.get("budget"))
+    data = summarize_user_allocation(request.user, discretionary_budget=custom_budget)
+    return render(
+        request,
+        "ledger/allocation.html",
+        {
+            "app_name": settings.APP_NAME,
+            "active_nav": "allocation",
+            "profile": data.profile,
+            "data": data,
+        },
+    )

@@ -8,27 +8,39 @@
       <h1 id="page-title" tabindex="-1">Regret Ledger</h1>
       <p class="page-subtitle">What you promised yourself vs. what actually happened.</p>
     </div>
-    <a class="btn btn-primary" href="{% url 'ledger:add' %}">
-      {% include "partials/icon.html" with name="plus" size=18 %}
-      <span>Add commitment</span>
-    </a>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{% url 'ledger:add' %}">
+        {% include "partials/icon.html" with name="plus" size=18 %}
+        <span>Add commitment</span>
+      </a>
+      <a class="btn btn-secondary" href="{% url 'ledger:allocation' %}">
+        {% include "partials/icon.html" with name="sliders" size=18 %}
+        <span>Budget split</span>
+      </a>
+    </div>
   </div>
 
   <div class="chip-group" role="navigation" aria-label="Filter by status">
-    <a class="chip {% if status_filter == 'all' %}chip-active{% endif %}" href="{% url 'ledger:list' %}{% if scope_filter != 'all' %}?scope={{ scope_filter }}{% endif %}" {% if status_filter == 'all' %}aria-current="true"{% endif %}>
+    <a class="chip {% if status_filter == 'all' and verdict_filter == 'all' %}chip-active{% endif %}" href="{% url 'ledger:list' %}{% if scope_filter != 'all' %}?scope={{ scope_filter }}{% endif %}" {% if status_filter == 'all' and verdict_filter == 'all' %}aria-current="true"{% endif %}>
       <span>All ({{ total_count }})</span>
     </a>
-    <a class="chip {% if status_filter == 'active' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status=active{% if scope_filter != 'all' %}&amp;scope={{ scope_filter }}{% endif %}" {% if status_filter == 'active' %}aria-current="true"{% endif %}>
+    <a class="chip {% if status_filter == 'active' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status=active{% if scope_filter != 'all' %}&amp;scope={{ scope_filter }}{% endif %}{% if verdict_filter != 'all' %}&amp;verdict={{ verdict_filter }}{% endif %}" {% if status_filter == 'active' %}aria-current="true"{% endif %}>
       {% include "partials/icon.html" with name="check" size=16 %}
       <span>Active</span>
     </a>
-    <a class="chip {% if status_filter == 'ending' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status=ending{% if scope_filter != 'all' %}&amp;scope={{ scope_filter }}{% endif %}" {% if status_filter == 'ending' %}aria-current="true"{% endif %}>
+    <a class="chip {% if status_filter == 'ending' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status=ending{% if scope_filter != 'all' %}&amp;scope={{ scope_filter }}{% endif %}{% if verdict_filter != 'all' %}&amp;verdict={{ verdict_filter }}{% endif %}" {% if status_filter == 'ending' %}aria-current="true"{% endif %}>
       {% include "partials/icon.html" with name="clock" size=16 %}
       <span>Ending soon</span>
     </a>
-    <a class="chip {% if status_filter == 'closed' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status=closed{% if scope_filter != 'all' %}&amp;scope={{ scope_filter }}{% endif %}" {% if status_filter == 'closed' %}aria-current="true"{% endif %}>
+    <a class="chip {% if status_filter == 'closed' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status=closed{% if scope_filter != 'all' %}&amp;scope={{ scope_filter }}{% endif %}{% if verdict_filter != 'all' %}&amp;verdict={{ verdict_filter }}{% endif %}" {% if status_filter == 'closed' %}aria-current="true"{% endif %}>
       {% include "partials/icon.html" with name="x" size=16 %}
       <span>Closed / Renewed</span>
+    </a>
+    <a class="chip {% if verdict_filter == 'worth_it' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status={{ status_filter }}&amp;verdict=worth_it{% if scope_filter != 'all' %}&amp;scope={{ scope_filter }}{% endif %}" {% if verdict_filter == 'worth_it' %}aria-current="true"{% endif %}>
+      <span>Worth it</span>
+    </a>
+    <a class="chip {% if verdict_filter == 'regret' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status={{ status_filter }}&amp;verdict=regret{% if scope_filter != 'all' %}&amp;scope={{ scope_filter }}{% endif %}" {% if verdict_filter == 'regret' %}aria-current="true"{% endif %}>
+      <span>Regret</span>
     </a>
   </div>
 
@@ -90,7 +102,7 @@
 
             <div class="meta-row">
               <span><strong>{{ s.amount_formatted }}</strong> / {{ s.commitment.get_billing_cycle_display|lower }}</span>
-              <span class="hint">{{ s.cost_per_use_formatted }} per use</span>
+              <span class="hint">{{ s.cost_per_use_formatted }} per use · Worth {{ s.worth.worth_score|floatformat:2 }} · {{ s.recommendation.action_label }}</span>
             </div>
 
             {% if s.student_plan_hint %}

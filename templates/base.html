@@ -73,7 +73,7 @@
           </a>
         </li>
         <li>
-          <a class="nav-link" href="{% url 'skin_allocation' %}" {% if active_nav == "allocation" %}aria-current="page"{% endif %}>
+          <a class="nav-link" href="{% if request.user.is_authenticated %}{% url 'ledger:allocation' %}{% else %}{% url 'skin_allocation' %}{% endif %}" {% if active_nav == "allocation" %}aria-current="page"{% endif %}>
             {% include "partials/icon.html" with name="sliders" size=20 %}
             <span>Budget</span>
           </a>

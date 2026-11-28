@@ -139,3 +139,22 @@ class CheckinForm(forms.Form):
         if cleaned.get("choice") == "count" and not cleaned.get("count"):
             cleaned["count"] = 1
         return cleaned
+
+
+class RatingPreferenceForm(forms.Form):
+    """Optional importance weight (1-5) and 'was it worth it?' rating (1-5)."""
+
+    preference_weight = forms.IntegerField(required=False, min_value=1, max_value=5)
+    user_rating = forms.IntegerField(required=False, min_value=1, max_value=5)
+
+
+class BuddyQuestionForm(forms.Form):
+    """Single-question item box or scripted tap reply (no open chat)."""
+
+    question = forms.CharField(required=False, max_length=200)
+    tap_reply = forms.CharField(required=False, max_length=120)
+
+    def resolved_question(self) -> str:
+        """Return trimmed user question or tapped reply label."""
+        cleaned = getattr(self, "cleaned_data", {})
+        return str(cleaned.get("tap_reply") or cleaned.get("question") or "").strip()

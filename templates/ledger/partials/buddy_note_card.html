@@ -1,0 +1,54 @@
+<section id="detail-buddy-card" class="buddy-note" aria-labelledby="buddy-heading" {% if hx_oob %}hx-swap-oob="outerHTML"{% endif %}>
+  <div class="buddy-label">
+    {% include "partials/icon.html" with name="sparkles" size=16 %}
+    <span id="buddy-heading">Note from your buddy (from your numbers)</span>
+  </div>
+  <p>{{ summary.buddy_note.message }}</p>
+
+  <form
+    method="post"
+    action="{% url 'ledger:note_reply' commitment.pk %}"
+    hx-post="{% url 'ledger:note_reply' commitment.pk %}"
+    hx-target="#detail-buddy-card"
+    hx-swap="outerHTML"
+    class="chip-group"
+    role="group"
+    aria-label="Quick template replies"
+  >
+    {% csrf_token %}
+    {% for reply in summary.buddy_note.tap_replies %}
+      <button type="submit" class="chip" name="tap_reply" value="{{ reply }}">{{ reply }}</button>
+    {% endfor %}
+  </form>
+
+  {% if buddy_reply %}
+    <p class="status-banner" role="status" aria-live="polite" style="margin-block-start: 0.75rem;">{{ buddy_reply }}</p>
+  {% endif %}
+
+  <form
+    method="post"
+    action="{% url 'ledger:note_reply' commitment.pk %}"
+    hx-post="{% url 'ledger:note_reply' commitment.pk %}"
+    hx-target="#detail-buddy-card"
+    hx-swap="outerHTML"
+    class="field"
+    style="margin-block-start: 1rem; margin-block-end: 0;"
+  >
+    {% csrf_token %}
+    <label for="ask-real-item-{{ commitment.pk }}">Ask one question about {{ commitment.merchant }}</label>
+    <span id="ask-real-hint-{{ commitment.pk }}" class="hint">Single-question template check for this item only — not an open chat thread.</span>
+    <div class="btn-row">
+      <input
+        class="input"
+        id="ask-real-item-{{ commitment.pk }}"
+        name="question"
+        type="text"
+        maxlength="200"
+        placeholder="e.g. How was this scored or should I pause?"
+        aria-describedby="ask-real-hint-{{ commitment.pk }}"
+        style="flex: 1 1 14rem;"
+      >
+      <button class="btn btn-primary" type="submit">Ask about this</button>
+    </div>
+  </form>
+</section>

@@ -1,6 +1,9 @@
 {% include "ledger/partials/checkin_widget.html" %}
 {% if surface == "detail" %}
   {% include "ledger/partials/detail_regret_banner.html" with hx_oob=True %}
+  {% include "ledger/partials/detail_worth_card.html" with hx_oob=True %}
+  {% include "ledger/partials/buddy_note_card.html" with hx_oob=True %}
+  {% include "ledger/partials/detail_recommendation_card.html" with hx_oob=True %}
   {% include "ledger/partials/detail_history_card.html" with hx_oob=True %}
 {% elif surface == "dashboard" and dashboard %}
   {% include "ledger/partials/dashboard_alerts_card.html" with hx_oob=True %}

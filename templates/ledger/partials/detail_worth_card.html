@@ -1,0 +1,60 @@
+<section id="detail-worth-card" class="card {% if summary.worth.verdict_tone == 'good' %}card-green{% elif summary.worth.verdict_tone == 'regret' %}card-coral{% endif %}" aria-labelledby="worth-heading" {% if hx_oob %}hx-swap-oob="outerHTML"{% endif %}>
+  <div class="meta-row">
+    <div>
+      <h2 id="worth-heading">Worth score: {{ summary.worth.worth_score|floatformat:2 }}</h2>
+      <p class="hint" style="margin-block-end: 0;">{{ summary.worth.explanation }}</p>
+    </div>
+    <span class="badge {% if summary.worth.verdict_tone == 'good' %}badge-good{% elif summary.worth.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
+      {% if summary.worth.verdict_tone == 'good' %}
+        {% include "partials/icon.html" with name="check" size=15 %}
+      {% elif summary.worth.verdict_tone == 'regret' %}
+        {% include "partials/icon.html" with name="alert" size=15 %}
+      {% else %}
+        {% include "partials/icon.html" with name="clock" size=15 %}
+      {% endif %}
+      <span>{{ summary.worth.verdict_label }}</span>
+    </span>
+  </div>
+
+  {% if rating_status %}
+    <p class="status-banner" role="status" aria-live="polite" style="margin-block-start: 0.75rem;">{{ rating_status }}</p>
+  {% endif %}
+
+  <form
+    method="post"
+    action="{% url 'ledger:rate' commitment.pk %}"
+    hx-post="{% url 'ledger:rate' commitment.pk %}"
+    hx-target="#detail-worth-card"
+    hx-swap="outerHTML"
+    class="stack"
+    style="gap: 0.75rem; margin-block-start: 0.75rem;"
+  >
+    {% csrf_token %}
+    <div>
+      <span class="hint" style="display: block; margin-block-end: 0.35rem; font-weight: 700;">Was it worth it for you? (optional — defaults neutral if unset)</span>
+      <div class="chip-group" role="group" aria-label="Rate whether this commitment was worth it">
+        <button type="submit" name="user_rating" value="5" class="chip chip-toggle" aria-pressed="{% if summary.user_rating == 5 %}true{% else %}false{% endif %}">
+          {% include "partials/icon.html" with name="heart" size=15 %}
+          <span>Worth it (5/5)</span>
+        </button>
+        <button type="submit" name="user_rating" value="3" class="chip chip-toggle" aria-pressed="{% if summary.user_rating == 3 %}true{% else %}false{% endif %}">
+          <span>Okay (3/5)</span>
+        </button>
+        <button type="submit" name="user_rating" value="1" class="chip chip-toggle" aria-pressed="{% if summary.user_rating == 1 %}true{% else %}false{% endif %}">
+          <span>Regret (1/5)</span>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <span class="hint" style="display: block; margin-block-end: 0.35rem; font-weight: 700;">How important is this to your month? (used in Budget split: {{ summary.preference_weight }}/5)</span>
+      <div class="chip-group" role="group" aria-label="Importance weight 1 to 5">
+        {% for val in "12345" %}
+          <button type="submit" name="preference_weight" value="{{ val }}" class="chip chip-toggle" aria-pressed="{% if summary.preference_weight|stringformat:'s' == val %}true{% else %}false{% endif %}">
+            <span>{{ val }}</span>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+  </form>
+</section>
