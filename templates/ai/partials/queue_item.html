@@ -1,0 +1,57 @@
+<article id="queue-{{ q.commitment.pk }}" class="card">
+  <div class="meta-row">
+    <div>
+      <h3>{{ q.commitment.merchant }}</h3>
+      <div class="hint">
+        {{ q.commitment.category }} · {{ q.commitment.get_billing_cycle_display }}
+        {% if q.commitment.next_due %} · Due {{ q.commitment.next_due|date:"M d, Y" }}{% endif %}
+        {% if q.commitment.cancel_deadline %} · Cancel before {{ q.commitment.cancel_deadline|date:"M d, Y" }}{% endif %}
+      </div>
+    </div>
+    <span class="badge badge-okay">{{ q.amount_formatted }}</span>
+  </div>
+
+  <p class="hint" style="margin-block-start: 0.5rem;">
+    Source: {{ q.commitment.get_source_display }} ({{ q.commitment.sender_domain|default:"pasted" }})
+  </p>
+
+  {% if q.commitment.evidence_snippet %}
+    <p style="background-color: var(--color-surface-alt); padding: 0.6rem; border-inline-start: 3px solid var(--color-border-strong);">
+      "{{ q.commitment.evidence_snippet }}"
+    </p>
+  {% endif %}
+
+  {% if q.missing_hints %}
+    <div class="chip-group" style="margin-block-end: 0.5rem;">
+      {% for hint_text in q.missing_hints %}
+        <span class="deadline-chip deadline-chip-urgent">
+          {% include "partials/icon.html" with name="help" size=14 %}
+          <span>{{ hint_text }}</span>
+        </span>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="btn-row" style="margin-block-start: 0.75rem;">
+    <form method="post" action="{% url 'ai:queue_confirm' q.commitment.pk %}" hx-post="{% url 'ai:queue_confirm' q.commitment.pk %}" hx-swap="none" style="display: inline;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary btn-sm">
+        {% include "partials/icon.html" with name="check" size=16 %}
+        <span>Confirm</span>
+      </button>
+    </form>
+
+    <a class="btn btn-secondary btn-sm" href="{% url 'ai:queue_edit' q.commitment.pk %}">
+      {% include "partials/icon.html" with name="edit" size=16 %}
+      <span>Edit</span>
+    </a>
+
+    <form method="post" action="{% url 'ai:queue_dismiss' q.commitment.pk %}" hx-post="{% url 'ai:queue_dismiss' q.commitment.pk %}" hx-target="#queue-{{ q.commitment.pk }}" hx-swap="outerHTML" style="display: inline;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger btn-sm">
+        {% include "partials/icon.html" with name="x" size=16 %}
+        <span>Not mine</span>
+      </button>
+    </form>
+  </div>
+</article>

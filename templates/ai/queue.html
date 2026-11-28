@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Check these — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Check these</h1>
+      <p class="page-subtitle">Nothing enters your Regret Ledger until you confirm it.</p>
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-secondary btn-sm" href="{% url 'ai:memory' %}">What I remember</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'ledger:list' %}">Back to Ledger</a>
+    </div>
+  </div>
+
+  <div class="stack">
+    <section aria-labelledby="queue-list-heading">
+      <div class="meta-row" style="margin-block-end: 0.75rem;">
+        <h2 id="queue-list-heading" style="margin: 0;">Waiting for your tap ({{ queue_items|length }})</h2>
+        <span class="badge badge-okay">
+          {% if ai_enabled %}AI assist on (with rules fallback){% else %}Offline rules mode (AI off){% endif %}
+        </span>
+      </div>
+
+      {% if queue_items %}
+        <div class="stack">
+          {% for q in queue_items %}
+            {% include "ai/partials/queue_item.html" %}
+          {% endfor %}
+        </div>
+      {% else %}
+        <section class="card empty-state" aria-labelledby="empty-queue-heading">
+          {% include "partials/illustration_empty.html" %}
+          <h3 id="empty-queue-heading">Nothing waiting in your queue</h3>
+          <p>Paste an SMS alert, invoice, or receipt below — personal details are stripped automatically before extraction.</p>
+        </section>
+      {% endif %}
+    </section>
+
+    <section class="card card-soft" aria-labelledby="paste-heading">
+      <h2 id="paste-heading">Paste a receipt or bill</h2>
+      <p class="hint">
+        Works even when Gmail and AI are off. Emails, phone numbers, card/account numbers, and street addresses are redacted automatically, and full text is never stored.
+      </p>
+
+      <form method="post" action="{% url 'ai:paste' %}" data-validated-form>
+        {% csrf_token %}
+        {% if paste_form.errors %}
+          <div class="card card-coral" role="alert" style="margin-block-end: 1rem;">
+            {{ paste_form.receipt_text.errors|join:", " }}
+          </div>
+        {% endif %}
+
+        <div class="field">
+          <label for="{{ paste_form.receipt_text.id_for_label }}">{{ paste_form.receipt_text.label }}</label>
+          <span id="paste-hint" class="hint">{{ paste_form.receipt_text.help_text }}</span>
+          {{ paste_form.receipt_text }}
+        </div>
+
+        <div class="btn-row">
+          <button type="submit" class="btn btn-primary">
+            {% include "partials/icon.html" with name="sparkles" size=18 %}
+            <span>Extract &amp; review</span>
+          </button>
+          <button type="button" class="btn btn-secondary" data-fill-sample-receipt>Fill sample receipt</button>
+          <a class="btn btn-ghost" href="{% url 'ledger:add' %}">Add manually instead</a>
+        </div>
+      </form>
+    </section>
+  </div>
+{% endblock %}

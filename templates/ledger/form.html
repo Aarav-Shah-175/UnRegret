@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{% if mode == "edit" %}Edit {{ commitment.merchant }}{% else %}Add commitment{% endif %} — {{ app_name }}{% endblock %}
+{% block title %}{% if mode == "edit" %}Edit {{ commitment.merchant }}{% elif mode == "queue_edit" %}Confirm {{ commitment.merchant }}{% else %}Add commitment{% endif %} — {{ app_name }}{% endblock %}
 
 {% block content %}
   <div class="page-head">
@@ -11,6 +11,12 @@
           <span>Back to {{ commitment.merchant }}</span>
         </a>
         <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">Edit {{ commitment.merchant }}</h1>
+      {% elif mode == "queue_edit" and commitment %}
+        <a class="btn btn-ghost btn-sm" href="{% url 'ai:queue' %}">
+          {% include "partials/icon.html" with name="chevron-left" size=16 %}
+          <span>Back to Check-these queue</span>
+        </a>
+        <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">Review &amp; confirm {{ commitment.merchant }}</h1>
       {% else %}
         <a class="btn btn-ghost btn-sm" href="{% url 'ledger:list' %}">
           {% include "partials/icon.html" with name="chevron-left" size=16 %}
@@ -120,11 +126,13 @@
       <div class="btn-row">
         <button class="btn btn-primary" type="submit">
           {% include "partials/icon.html" with name="check" size=18 %}
-          <span>{% if mode == "edit" %}Save changes{% else %}Save commitment{% endif %}</span>
+          <span>{% if mode == "edit" %}Save changes{% elif mode == "queue_edit" %}Confirm &amp; add to ledger{% else %}Save commitment{% endif %}</span>
         </button>
         {% if mode == "edit" and commitment %}
           <a class="btn btn-secondary" href="{% url 'ledger:promise' commitment.pk %}">Change monthly goal</a>
           <a class="btn btn-ghost" href="{% url 'ledger:detail' commitment.pk %}">Cancel</a>
+        {% elif mode == "queue_edit" %}
+          <a class="btn btn-ghost" href="{% url 'ai:queue' %}">Cancel</a>
         {% else %}
           <a class="btn btn-ghost" href="{% url 'ledger:list' %}">Cancel</a>
         {% endif %}

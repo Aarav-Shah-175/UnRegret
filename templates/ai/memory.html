@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}What I remember about you — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'accounts:settings' %}">
+        {% include "partials/icon.html" with name="chevron-left" size=16 %}
+        <span>Back to Settings</span>
+      </a>
+      <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">What I remember about you</h1>
+      <p class="page-subtitle">Short context saved so suggestions stay relevant. You can inspect, edit, or delete every item here.</p>
+    </div>
+    <form method="post" action="{% url 'ai:memory_summarize' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secondary">
+        {% include "partials/icon.html" with name="sparkles" size=18 %}
+        <span>Refresh summary</span>
+      </button>
+    </form>
+  </div>
+
+  <div class="stack">
+    <section class="card card-teal" aria-labelledby="add-memory-heading">
+      <h2 id="add-memory-heading">Add something to remember</h2>
+      <form method="post" action="{% url 'ai:memory' %}" data-validated-form>
+        {% csrf_token %}
+        {% if form.errors %}
+          <div class="card card-coral" role="alert" style="margin-block-end: 1rem;">
+            Please enter a short note under 500 characters.
+          </div>
+        {% endif %}
+
+        <div class="field-row">
+          <div class="field">
+            <label for="{{ form.kind.id_for_label }}">{{ form.kind.label }}</label>
+            <span class="hint">Choose whether this is a goal, preference, or custom note.</span>
+            {{ form.kind }}
+          </div>
+          <div class="field">
+            <label for="{{ form.text.id_for_label }}">{{ form.text.label }}</label>
+            <span id="memory-text-hint" class="hint">{{ form.text.help_text }}</span>
+            {{ form.text }}
+          </div>
+        </div>
+
+        <button class="btn btn-primary" type="submit">
+          {% include "partials/icon.html" with name="check" size=18 %}
+          <span>Save memory note</span>
+        </button>
+      </form>
+    </section>
+
+    <section aria-labelledby="saved-memories-heading">
+      <h2 id="saved-memories-heading" style="margin-block-end: 0.75rem;">Saved memory items ({{ memories|length }})</h2>
+
+      {% if memories %}
+        <div class="stack">
+          {% for note in memories %}
+            <article class="card {% if note.kind == 'summary' %}card-soft{% endif %}">
+              <div class="meta-row">
+                <span class="badge badge-okay">{{ note.get_kind_display }} · {{ note.source }}</span>
+                <span class="hint">Updated {{ note.updated_at|date:"M d, Y" }}</span>
+              </div>
+              <p style="margin-block: 0.65rem 0.85rem;">{{ note.text }}</p>
+
+              <div class="btn-row" style="align-items: flex-start;">
+                <details class="details-card" style="flex: 1 1 18rem;">
+                  <summary>Edit this note</summary>
+                  <form method="post" action="{% url 'ai:memory_edit' note.pk %}" class="stack" style="margin-block-start: 0.75rem;">
+                    {% csrf_token %}
+                    <div class="field">
+                      <label for="kind-{{ note.pk }}">Note type</label>
+                      <select id="kind-{{ note.pk }}" name="kind" class="select">
+                        {% for val, label in form.fields.kind.choices %}
+                          <option value="{{ val }}" {% if note.kind == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="text-{{ note.pk }}">Note text</label>
+                      <input id="text-{{ note.pk }}" name="text" class="input" type="text" maxlength="500" value="{{ note.text }}" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+                  </form>
+                </details>
+
+                <form method="post" action="{% url 'ai:memory_delete' note.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-danger btn-sm">
+                    {% include "partials/icon.html" with name="trash" size=16 %}
+                    <span>Delete</span>
+                  </button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <section class="card empty-state" aria-labelledby="empty-mem-heading">
+          {% include "partials/illustration_empty.html" %}
+          <h3 id="empty-mem-heading">Nothing saved yet</h3>
+          <p>Add a personal preference above or tap <strong>Refresh summary</strong> to build a compact summary of your tracked items.</p>
+        </section>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

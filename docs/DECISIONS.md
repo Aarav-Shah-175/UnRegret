@@ -60,3 +60,18 @@
 - **Context:** Worth scores need optional `"was it worth it?"` (`1..5`) ratings and allocation needs per-item `1..5` preference weights without forcing extra migrations on Phase 2's frozen schema.
 - **Decision:** Persist preference slider weights via `accounts.PreferenceWeight` and persist `"was it worth it?"` taps via current-month `reports.MonthlyReview(user_rating=...)`, computing cost-per-use baselines from the user's other active/prior category usage events or labeled generic currency defaults.
 - **Why:** Reuses normalized Phase 2 tables cleanly while ensuring zero-history items carry explicit generic-baseline labeling.
+
+## ADR-013: Rules-First Extraction & Model-Capability-Aware Groq Mode
+- **Context:** Groq's free tier enforces strict per-model RPM/TPM caps, and only select Groq models (`openai/gpt-oss-*`, `llama-4-scout/maverick`, `kimi-k2-instruct`) support strict constrained `json_schema`, whereas `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` use `json_object` mode.
+- **Decision:** Run redacted regex/template extraction first in `ai/rules_parser.py` (skipping Groq whenever confidence `>= 0.85`), enforce a single `ai/gateway.py` SDK boundary, switch automatically between `json_schema` and `json_object` based on `GROQ_MODEL_FAST`/`GROQ_MODEL_QUALITY`, retry Pydantic validation once, verify every phrased number with `ai/number_checker.py`, and fall back deterministically whenever `AI_ENABLED=false`, rate limits hit, or numbers mismatch.
+- **Why:** Protects free-tier quotas, prevents hallucinated amounts/counts from reaching users, and guarantees 100% offline/fallback reliability.
+
+## ADR-014: Phone Redaction Prioritized Ahead of Card/Account Digits
+- **Context:** International phone numbers like `+91 9876543210` contain 12 digits, which caused the 12–19 digit card/account matcher to match first and leave a stray `+` (`+[ACCOUNT_REDACTED]`).
+- **Decision:** Apply phone regex matching before 12–19 digit card/account matching in `ai/redaction.py`, and handle explicit `"card ending in NNNN"` / `"A/C No. XXNNNN"` labels cleanly.
+- **Why:** Strips international phones completely into `[PHONE_REDACTED]` without leaving partial punctuation.
+
+## ADR-015: Reasoning-Model Token Budget (`max_completion_tokens` & `reasoning_effort="low"`)
+- **Context:** Reasoning models such as `openai/gpt-oss-20b` and `openai/gpt-oss-120b` share `max_tokens`/`max_completion_tokens` between hidden chain-of-thought reasoning and final JSON output; small output caps (`240–320` tokens) exhaust before emitting JSON, triggering Groq `json_validate_failed`.
+- **Decision:** Detect reasoning models (`is_reasoning_model`), pass `max_completion_tokens >= 2048` and `reasoning_effort="low"`, and reserve `>= 1600` quota tokens before reconciling against actual `usage.total_tokens`, while keeping compact `max_tokens` for non-reasoning Llama models.
+- **Why:** Guarantees structured JSON completion fits within budget while preserving tight token estimates for non-reasoning models.

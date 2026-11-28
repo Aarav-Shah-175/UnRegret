@@ -11,7 +11,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.services import get_or_create_profile
-from engine import answer_template_question, get_role_config
+from ai.services import answer_or_phrase_for_summary
+from engine import get_role_config
 from ledger.forms import (
     BuddyQuestionForm,
     CheckinForm,
@@ -352,7 +353,7 @@ def commitment_rate_view(request: HttpRequest, pk: int) -> HttpResponse:
 @login_required
 @require_POST
 def commitment_note_reply_view(request: HttpRequest, pk: int) -> HttpResponse:
-    """Answer one scoped item question or tap-reply using engine templates (no AI)."""
+    """Answer one scoped item question or tap-reply via AI gateway (with template fallback)."""
     commitment = get_user_commitment_or_404(request.user, pk)
     profile = get_or_create_profile(request.user)
     summary = summarize_commitment(commitment, profile=profile)
@@ -362,13 +363,8 @@ def commitment_note_reply_view(request: HttpRequest, pk: int) -> HttpResponse:
     if form.is_valid():
         q = form.resolved_question()
         if q:
-            buddy_reply = answer_template_question(
-                q,
-                note=summary.buddy_note,
-                recommendation=summary.recommendation,
-                worth=summary.worth,
-                merchant=commitment.merchant,
-            )
+            phrased = answer_or_phrase_for_summary(request.user, summary, question=q)
+            buddy_reply = phrased.note
 
     if request.headers.get("HX-Request") == "true":
         return render(
