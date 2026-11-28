@@ -355,6 +355,11 @@ a:not(.btn, .chip, .nav-link, .brand-link, .nav-brand, .skip-link):hover {
   margin-block-start: var(--space-4);
 }
 
+.grid-2 > .card + .card,
+.card-grid > .card + .card {
+  margin-block-start: 0;
+}
+
 .card-teal {
   border-inline-start: 5px solid var(--color-teal);
 }
