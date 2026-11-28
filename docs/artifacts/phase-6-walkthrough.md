@@ -22,6 +22,7 @@
 - **`start_gmail_oauth()` & `complete_gmail_oauth()`:**
   - Builds incremental Google OAuth flows via `google_auth_oauthlib.flow.Flow` requesting **only** `GMAIL_READONLY_SCOPE` (`https://www.googleapis.com/auth/gmail.readonly`), keeping `access_type="offline"`, `include_granted_scopes="true"`, `prompt="consent"`, and `login_hint`.
   - Preserves both `state` (checked with `secrets.compare_digest`) and `google-auth-oauthlib==1.5.0` auto-generated PKCE `code_verifier` in the user session across callback.
+  - Passes `scopes=None` during callback token exchange (`complete_gmail_oauth`) so `oauthlib` accepts Google's incremental scope union (`openid`, `email`, `profile` + `gmail.readonly`) without raising `Scope has changed`, then explicitly requires `GMAIL_READONLY_SCOPE` inside `creds.granted_scopes`/`creds.scopes`.
   - Validates `FERNET_KEY` upfront before redirecting so tokens are never collected without encryption capability.
 - **`sync_user_gmail()`:**
   - Searches the last 90 days via `GMAIL_BILL_QUERY` (`newer_than:90d (subscription OR renewal OR invoice OR receipt OR billing OR membership OR trial OR "auto-debit")`).
@@ -46,13 +47,14 @@
 - `test_fernet_crypto_roundtrip_and_missing_key_rejected`
 - `test_gmail_requires_flag_and_adult_confirmation`
 - `test_oauth_start_and_callback_encrypt_token_and_enforce_state`
+- `test_complete_oauth_accepts_incremental_scopes_and_requires_gmail_readonly`
 - `test_gmail_sync_parses_redacted_receipts_discards_body_and_deduplicates`
 - `test_expired_gmail_grant_shows_reconnect_and_keeps_app_working`
 - `test_disconnect_and_delete_all_gmail_data_preserve_manual_items` (includes cross-user isolation check)
 
 ## Verification Results
 - `.\venv\Scripts\pre-commit.exe run --all-files`, `.\venv\Scripts\ruff.exe check .`, `.\venv\Scripts\ruff.exe format --check .`, `manage.py check`, `makemigrations --check --dry-run` -> clean.
-- `.\venv\Scripts\pytest.exe` -> **71 passed** (default offline fixture keeps `AI_ENABLED=False` and `GMAIL_ENABLED=False`, plus mocked Gmail/OAuth flows when `GMAIL_ENABLED=True`).
+- `.\venv\Scripts\pytest.exe` -> **72 passed** (default offline fixture keeps `AI_ENABLED=False` and `GMAIL_ENABLED=False`, plus mocked Gmail/OAuth flows when `GMAIL_ENABLED=True`).
 - `.\venv\Scripts\pip-audit.exe` -> `No known vulnerabilities found`.
 - Browser QA on Chrome across `/gmail/connect/` (`360x800`, `768x900`, `1280x850` + `<dialog id="delete-gmail-dialog">` open/close), `/settings/` (`1280x850`), and `/check/` (`360x800`) -> zero console errors, all requests HTTP `200`, and zero clipping/horizontal overflow.
 

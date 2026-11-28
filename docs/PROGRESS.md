@@ -21,7 +21,7 @@
   - Wrote [phase-6-plan.md](./artifacts/phase-6-plan.md), audited package release ages (>= 2 weeks old), and pinned `google-api-python-client==2.202.0`, `google-auth==2.62.2`, and `google-auth-oauthlib==1.5.0` (`pip-audit` clean).
   - Implemented `gmail_sync/crypto.py` (strict `FERNET_KEY` Fernet encryption for stored refresh tokens) and `gmail_sync/services.py` (incremental `gmail.readonly` OAuth with PKCE `code_verifier` session binding, `18+` and `GMAIL_ENABLED` gates, last-90-day sync with immediate raw-body discard + redacted `<=200`-char snippets, expired-token handling, best-effort remote revoke, and full `"Delete everything Gmail-related"`).
   - Built `/gmail/connect/`, Settings Gmail card, Check-these Gmail sync banner, Google Limited Use + Testing-status disclosures, and `<dialog id="delete-gmail-dialog">`.
-  - Added 6 integration/crypto/sync tests (`tests/test_gmail_sync.py`), ran full Chrome responsive QA (`360px`, `768px`, `1280px`), and wrote [phase-6-walkthrough.md](./artifacts/phase-6-walkthrough.md).
+  - Added 7 integration/crypto/sync tests (`tests/test_gmail_sync.py`), ran full Chrome responsive QA (`360px`, `768px`, `1280px`), and wrote [phase-6-walkthrough.md](./artifacts/phase-6-walkthrough.md).
 
 ## Next Up
 - User optionally sets `FERNET_KEY`, enables the Gmail API + `gmail.readonly` scope + test users in Google Cloud Console, and sets `GMAIL_ENABLED=true` via **NEED FROM YOU** steps (manual & paste modes remain 100% functional without it).

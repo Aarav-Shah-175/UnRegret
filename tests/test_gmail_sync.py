@@ -168,6 +168,106 @@ def test_oauth_start_and_callback_encrypt_token_and_enforce_state() -> None:
 
 
 @pytest.mark.django_db
+def test_complete_oauth_accepts_incremental_scopes_and_requires_gmail_readonly() -> None:
+    """Callback accepts incremental openid/email/profile + gmail.readonly and checks scope."""
+    import json
+
+    import requests
+
+    from gmail_sync.services import GmailPermissionError, complete_gmail_oauth
+
+    _, user = _signed_in_client("incremental@example.com", age_confirmed=True)
+
+    class _FakeTokenResponse(requests.Response):
+        def __init__(self, payload: dict[str, object], req: requests.PreparedRequest) -> None:
+            super().__init__()
+            self.status_code = 200
+            self.request = req
+            self._content = json.dumps(payload).encode("utf-8")
+            self.headers["Content-Type"] = "application/json"
+
+    class _FakeAdapter(requests.adapters.BaseAdapter):
+        def __init__(self, scope_str: str) -> None:
+            self.scope_str = scope_str
+
+        def send(self, request: requests.PreparedRequest, **kwargs: object) -> requests.Response:
+            return _FakeTokenResponse(
+                {
+                    "access_token": "ya29.fake",
+                    "refresh_token": "1//incremental-refresh",
+                    "expires_in": 3600,
+                    "token_type": "Bearer",
+                    "scope": self.scope_str,
+                },
+                request,
+            )
+
+        def close(self) -> None:
+            return None
+
+    from google_auth_oauthlib.flow import Flow
+
+    real_from_client_config = Flow.from_client_config
+
+    def _patched_flow_with_scope(scope_str: str):
+        def _factory(*args, **kwargs):
+            flow = real_from_client_config(*args, **kwargs)
+            flow.oauth2session.mount("https://", _FakeAdapter(scope_str))
+            return flow
+
+        return _factory
+
+    with override_settings(
+        GMAIL_ENABLED=True,
+        FERNET_KEY=TEST_FERNET_KEY,
+        GOOGLE_CLIENT_ID="cid",
+        GOOGLE_CLIENT_SECRET="sec",
+    ):
+        # 1. Incremental consent returning union of sign-in scopes + gmail.readonly must succeed
+        with patch(
+            "gmail_sync.services.Flow.from_client_config",
+            side_effect=_patched_flow_with_scope(
+                "openid https://www.googleapis.com/auth/userinfo.email "
+                "https://www.googleapis.com/auth/userinfo.profile "
+                f"{GMAIL_READONLY_SCOPE}"
+            ),
+        ):
+            conn = complete_gmail_oauth(
+                user,
+                authorization_response="https://unregret.example/gmail/callback/?state=s1&code=c1",
+                expected_state="s1",
+                received_state="s1",
+                redirect_uri="https://unregret.example/gmail/callback/",
+                code_verifier="v" * 50,
+                allow_insecure_http=False,
+            )
+            assert conn.status == GmailConnection.Status.CONNECTED
+            assert GMAIL_READONLY_SCOPE in conn.scope.split()
+
+        # 2. Granular consent with gmail.readonly unchecked must reject cleanly
+        conn.delete()
+        with (
+            patch(
+                "gmail_sync.services.Flow.from_client_config",
+                side_effect=_patched_flow_with_scope(
+                    "openid https://www.googleapis.com/auth/userinfo.email"
+                ),
+            ),
+            pytest.raises(GmailPermissionError),
+        ):
+            complete_gmail_oauth(
+                user,
+                authorization_response="https://unregret.example/gmail/callback/?state=s2&code=c2",
+                expected_state="s2",
+                received_state="s2",
+                redirect_uri="https://unregret.example/gmail/callback/",
+                code_verifier="v" * 50,
+                allow_insecure_http=False,
+            )
+        assert not GmailConnection.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
 def test_gmail_sync_parses_redacted_receipts_discards_body_and_deduplicates() -> None:
     """Sync stores only extracted drafts + <=200 char redacted snippet, never raw bodies."""
     client, user = _signed_in_client("syncer@example.com", age_confirmed=True)

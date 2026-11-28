@@ -155,9 +155,13 @@ def complete_gmail_oauth(
     client_config = _build_client_config(redirect_uri)
     _maybe_enable_dev_http(allow_insecure_http)
 
+    # Incremental consent (`include_granted_scopes="true"`) returns prior sign-in
+    # scopes (openid/email/profile) alongside gmail.readonly; pass scopes=None on
+    # callback so oauthlib does not fail with Warning("Scope has changed..."),
+    # then explicitly verify GMAIL_READONLY_SCOPE was granted before saving.
     flow_kwargs: dict[str, object] = {
         "client_config": client_config,
-        "scopes": GMAIL_SCOPES,
+        "scopes": None,
         "state": expected_state,
     }
     if code_verifier is not None:
@@ -168,18 +172,27 @@ def complete_gmail_oauth(
     flow.fetch_token(authorization_response=authorization_response)
     creds = flow.credentials
 
-    conn, _ = GmailConnection.objects.get_or_create(user=user)
+    raw_granted = getattr(creds, "granted_scopes", None) or getattr(creds, "scopes", None) or []
+    granted_scopes = sorted({str(s).strip() for s in raw_granted if str(s).strip()})
+    if GMAIL_READONLY_SCOPE not in granted_scopes:
+        raise GmailPermissionError(
+            "Google did not grant read-only Gmail access (gmail.readonly). "
+            "Please check the Gmail box on Google's consent screen to connect."
+        )
+
     refresh_token = getattr(creds, "refresh_token", None)
-    if refresh_token:
-        conn.encrypted_refresh_token = encrypt_refresh_token(str(refresh_token))
-    elif not conn.encrypted_refresh_token:
+    existing = GmailConnection.objects.filter(user=user).first()
+    if not refresh_token and (existing is None or not existing.encrypted_refresh_token):
         raise GmailTokenExpiredError(
             "Google did not return a refresh token. "
             "Please click Connect Gmail again and allow offline access."
         )
 
-    granted_scopes = getattr(creds, "scopes", None) or GMAIL_SCOPES
-    conn.scope = " ".join(sorted(str(s) for s in granted_scopes))
+    conn, _ = GmailConnection.objects.get_or_create(user=user)
+    if refresh_token:
+        conn.encrypted_refresh_token = encrypt_refresh_token(str(refresh_token))
+
+    conn.scope = " ".join(granted_scopes)
     conn.status = GmailConnection.Status.CONNECTED
     conn.save()
     return conn
@@ -278,7 +291,7 @@ def sync_user_gmail(
     max_results: int = 25,
     service: Any | None = None,
 ) -> GmailSyncOutcome:
-    """Scan read-only Gmail, queue redacted candidates into 'Check these', discard body."""
+    """Scan read-only Gmail, queue redacted bills into 'Check these', and drop bodies."""
     ensure_gmail_allowed_for_user(user)
     conn = get_connection_for_user(user)
     if conn is None or conn.status != GmailConnection.Status.CONNECTED:
@@ -287,9 +300,7 @@ def sync_user_gmail(
             skipped_duplicates=0,
             scanned_messages=0,
             token_expired=(conn is not None and conn.status == GmailConnection.Status.EXPIRED),
-            status_message=(
-                "Gmail is not connected. Connect read-only Gmail or paste receipts anytime."
-            ),
+            status_message="Gmail is not connected. Connect Gmail or paste receipts anytime.",
         )
 
     profile = get_or_create_profile(user)
@@ -372,10 +383,7 @@ def sync_user_gmail(
                     skipped_duplicates=skipped_duplicates,
                     scanned_messages=len(message_ids),
                     token_expired=True,
-                    status_message=(
-                        "Your Gmail permission expired mid-sync. "
-                        "Reconnect Gmail to finish scanning."
-                    ),
+                    status_message="Your Gmail access expired mid-sync. Reconnect Gmail to finish.",
                 )
             continue
 
