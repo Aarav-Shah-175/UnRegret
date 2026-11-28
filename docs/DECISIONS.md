@@ -45,3 +45,13 @@
 - **Context:** OS-level `locale.setlocale` varies across Windows and Linux containers and is not thread-safe.
 - **Decision:** Implement deterministic Indian lakh/crore (`₹1,23,456`) and standard comma grouping in `accounts.services.format_money`.
 - **Why:** Produces consistent INR and multi-currency display across local dev, CI, and production servers.
+
+## ADR-010: Trailing 30-Day Usage Window & HTMX Out-of-Band Ledger Updates
+- **Context:** Monthly goals apply on a rolling 30-day cadence, while resetting counts abruptly on the 1st of a calendar month would hide recent usage; clicking a check-in button also changes cost per use, regret-window details, and recent check-in logs elsewhere on the same screen.
+- **Decision:** Count trailing 30-day `UsageEvent` records for recurring commitments (and all-time records for `one_time` items) inside `ledger.services.get_actual_uses_by_commitment`, and return HTMX `hx-swap-oob="outerHTML"` partials from `commitment_checkin_view` when handling `HX-Request`.
+- **Why:** Keeps promise-vs-reality ratios smooth across month boundaries and updates all dependent metrics atomically without a full page reload.
+
+## ADR-011: Runtime `DEBUG` Enforcement on `dev_login_view`
+- **Context:** Mounting `/accounts/dev-login/` conditionally at URL-import time prevented Django `@override_settings(DEBUG=True)` tests from reaching the route whenever `.env` set `DEBUG=False`.
+- **Decision:** Register `/accounts/dev-login/` in `accounts/urls.py` and check `if not settings.DEBUG: raise Http404("Not found")` inside `dev_login_view` before checking the HTTP method.
+- **Why:** Keeps `dev_login` strictly 404 (on both GET and POST) whenever `DEBUG=False` in production or local `.env`, while allowing test suites to toggle `DEBUG` deterministically.
