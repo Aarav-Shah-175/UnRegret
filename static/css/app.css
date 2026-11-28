@@ -1000,3 +1000,60 @@ input[type="range"].flat-range::-moz-range-thumb {
     border-color: #000;
   }
 }
+
+/* Phase 3: accessible validation (:user-invalid only after interaction) & dialog */
+.input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+  border-color: var(--color-coral-ink);
+  background-color: var(--color-coral-bg);
+}
+
+.field-error {
+  color: var(--color-coral-ink);
+  font-weight: 600;
+}
+
+.input-compact {
+  inline-size: 5rem;
+  text-align: center;
+}
+
+.btn-coral {
+  background-color: var(--color-coral-ink);
+  color: var(--color-cream);
+  border-color: var(--color-coral-ink);
+}
+
+.btn-coral:hover {
+  background-color: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+.details-card {
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-surface-alt);
+}
+
+.details-card summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--color-teal);
+}
+
+dialog.dialog-card {
+  max-inline-size: 30rem;
+  inline-size: calc(100% - 2rem);
+  margin: auto;
+  padding: var(--space-5);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}
+
+dialog.dialog-card::backdrop {
+  background-color: rgba(59, 58, 54, 0.55);
+}

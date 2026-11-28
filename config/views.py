@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.forms import DevLoginForm
-from accounts.services import format_money, get_or_create_profile
+from accounts.services import get_or_create_profile
 from config.skin_data import (
     SAMPLE_MEMORY_NOTES,
     SAMPLE_USER,
@@ -17,6 +17,7 @@ from config.skin_data import (
     get_queue_items,
     get_upcoming_items,
 )
+from ledger.services import summarize_user_dashboard
 
 
 def home_view(request: HttpRequest) -> HttpResponse:
@@ -34,11 +35,7 @@ def home_view(request: HttpRequest) -> HttpResponse:
 
     profile = get_or_create_profile(request.user)
     purposes = set(profile.purposes or [])
-    budget_label = (
-        format_money(profile.monthly_budget, profile.currency, profile.locale)
-        if profile.monthly_budget is not None
-        else "Not set yet"
-    )
+    dashboard = summarize_user_dashboard(request.user)
     return render(
         request,
         "accounts/dashboard.html",
@@ -46,7 +43,9 @@ def home_view(request: HttpRequest) -> HttpResponse:
             "app_name": settings.APP_NAME,
             "active_nav": "dashboard",
             "profile": profile,
-            "budget_label": budget_label,
+            "budget_label": dashboard.budget_label,
+            "dashboard": dashboard,
+            "surface": "dashboard",
             "show_track": not purposes or "track" in purposes,
             "show_worth": not purposes or "worth" in purposes,
             "show_advice": not purposes or "advice" in purposes,
