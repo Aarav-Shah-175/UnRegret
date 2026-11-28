@@ -1,9 +1,9 @@
 # UnRegret Progress
 
 ## Current Status
-- **Active Phase:** Phase 7 — Scheduler, question etiquette, and calm notifications (awaiting Gate 7 review & optional live Brevo `.env` verification)
-- **Active Branch:** `phase/7-notifications`
-- **Latest Tag:** `v0.6` (pushed `main`, `v0.0`–`v0.6` to `origin`)
+- **Active Phase:** Phase 8 — Monthly report, charts, print stylesheet, and CSV export (awaiting Gate 8 review)
+- **Active Branch:** `phase/8-monthly-report`
+- **Latest Tag:** `v0.7` (pushed `main`, `v0.0`–`v0.7` to `origin`)
 
 ## Completed
 - [x] **Phase 0 (`v0.0`):** Repo setup, `.gitignore`, Python 3.12 `venv/`, split settings, app skeletons, pure-Python `engine/`, `SPEC.md`, `AGENTS.md`, Antigravity rules, CI, and baseline checks.
@@ -22,13 +22,16 @@
   - Implemented `gmail_sync/crypto.py` (strict `FERNET_KEY` Fernet encryption for stored refresh tokens) and `gmail_sync/services.py` (incremental `gmail.readonly` OAuth with PKCE `code_verifier` session binding, `scopes=None` callback support for incremental `openid`/`email`/`profile` union + strict `gmail.readonly` check, `18+` and `GMAIL_ENABLED` gates, last-90-day sync with immediate raw-body discard + redacted `<=200`-char snippets, expired-token handling, best-effort remote revoke, and full `"Delete everything Gmail-related"`).
   - Built `/gmail/connect/`, Settings Gmail card, Check-these Gmail sync banner, Google Limited Use + Testing-status disclosures, and `<dialog id="delete-gmail-dialog">`.
   - Added 7 integration/crypto/sync tests (`tests/test_gmail_sync.py`), ran full Chrome responsive QA (`360px`, `768px`, `1280px`), and wrote [phase-6-walkthrough.md](./artifacts/phase-6-walkthrough.md).
-- [x] **Phase 7:**
+- [x] **Phase 7 (`v0.7`):**
   - Wrote [phase-7-plan.md](./artifacts/phase-7-plan.md) and documented local/hosted 15-minute scheduling in [SCHEDULER.md](./SCHEDULER.md).
   - Added `UserProfile.email_reminders_enabled` & `next_reminder_at` (`accounts/migrations/0002_...`), Settings email reminder toggle, `notifications/cadence.py` (pure intervals & overnight quiet hours), `notifications/etiquette.py` (daily caps, skip cooldowns, no consecutive repeat, `ask_less`), and `"Skip for now"` check-in support.
   - Built idempotent `python manage.py run_scheduled_jobs` (`checkins`, `regret_window`, `renewal`, optional `gmail_sync`, `memory` summarization, and quiet-hours-safe Django 6.1 `MAILERS` digest email supporting `console` offline and Brevo SMTP via `.env`).
   - Built `/notifications/` inbox + HTMX live `Mark read` OOB badge/header counter sync, `UNREAD_NOTIFICATIONS_COUNT`, 7 test suites (`tests/test_notifications.py`), Chrome QA (`360px`, `768px`, `1280px`), and [phase-7-walkthrough.md](./artifacts/phase-7-walkthrough.md).
+- [x] **Phase 8:**
+  - Wrote [phase-8-plan.md](./artifacts/phase-8-plan.md), built calendar-month report aggregation, `MonthlyReview` persistence, formula-safe CSV export (`render_monthly_report_csv`), and buddy month-end summary (`ai.gateway.phrase_note()`).
+  - Implemented `/reports/` & `/reports/export.csv` (`reports/views.py`, `reports/urls.py`), wired signed-in **Report** navigation cleanly, made `static/js/charts.js` currency labels dynamic, and hooked month-end `MONTHLY_REPORT` alerts into `run_scheduled_jobs`.
+  - Added 4 test suites (`tests/test_reports.py`), ran full Chrome responsive QA (`360px`, `768px`, `1280px`) verifying Chart.js rendering + live stepper save, and wrote [phase-8-walkthrough.md](./artifacts/phase-8-walkthrough.md).
 
 ## Next Up
-- User fills Brevo SMTP values in `.env` via **NEED FROM YOU** steps (or keeps `console` backend locally) and picks a 15-minute scheduler trigger.
-- Merge `phase/7-notifications` into `main`, tag `v0.7`, and push to `origin` once Gate 7 is approved.
-- **Phase 8:** Monthly report (`reports/`), final month-end user inputs, renewal decisions, Chart.js charts, print stylesheet, and CSV export.
+- Merge `phase/8-monthly-report` into `main`, tag `v0.8`, and push to `origin` once Gate 8 is approved.
+- **Phase 9:** Security hardening, privacy/consent page, friendly `404`/`500` views, `seed_demo` management command, accessibility & performance audit, and end-to-end journey test.

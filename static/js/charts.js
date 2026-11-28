@@ -62,7 +62,7 @@
           labels: payload.budget.labels,
           datasets: [
             {
-              label: "Amount (INR)",
+              label: payload.budget.datasetLabel || "Amount",
               data: payload.budget.values,
               backgroundColor: ["#0F5257", "#6BAE8A", "#F0735A"],
               borderWidth: 0,

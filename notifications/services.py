@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import logging
 import time as time_mod
+from calendar import monthrange
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -28,6 +29,7 @@ from ledger.services import list_user_commitments, summarize_commitments
 from notifications.cadence import interval_days_for_profile, is_within_quiet_hours
 from notifications.etiquette import evaluate_checkin_etiquette
 from notifications.models import Notification
+from reports.models import MonthlyReview
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -48,6 +50,7 @@ class SchedulerRunReport:
     quiet_deferred: int
     dry_run: bool
     duration_ms: int
+    monthly_reports_created: int = 0
 
 
 def list_user_notifications(user: AbstractBaseUser, *, limit: int = 40) -> QuerySet[Notification]:
@@ -395,6 +398,67 @@ def _dispatch_due_notifications_for_user(
     return sent_email_count, 0
 
 
+def _target_monthly_report_month(local_day: date) -> date | None:
+    last_day = monthrange(local_day.year, local_day.month)[1]
+    if local_day.day >= last_day - 1:
+        return local_day.replace(day=1)
+    if local_day.day <= 3:
+        return (local_day.replace(day=1) - timedelta(days=1)).replace(day=1)
+    return None
+
+
+def _schedule_monthly_report_for_user(
+    user: AbstractBaseUser,
+    *,
+    ref_now: datetime,
+) -> int:
+    target_month = _target_monthly_report_month(timezone.localtime(ref_now).date())
+    if target_month is None:
+        return 0
+    target_end = target_month.replace(day=monthrange(target_month.year, target_month.month)[1])
+    has_prior_commitment = Commitment.objects.filter(
+        user=user,
+        confirmed=True,
+        created_at__date__lte=target_end,
+    ).exists()
+    has_prior_usage = UsageEvent.objects.filter(
+        commitment__user=user,
+        date__lte=target_end,
+    ).exists()
+    if not (has_prior_commitment or has_prior_usage):
+        return 0
+    if (
+        MonthlyReview.objects.filter(
+            user=user,
+            month=target_month,
+        )
+        .exclude(renew_decision="")
+        .exists()
+    ):
+        return 0
+
+    month_iso = target_month.strftime("%Y-%m")
+    month_label = target_month.strftime("%B %Y")
+    key = f"monthly_report:{user.pk}:{target_month.isoformat()}"
+    payload: dict[str, object] = {
+        "title": f"Your {month_label} report is ready",
+        "body": (
+            f"Take a calm 2-minute look at promise vs. reality for {month_label} "
+            "and confirm what is worth keeping."
+        ),
+        "action_label": "Open Monthly Report",
+        "action_url": f"{reverse('reports:monthly')}?month={month_iso}",
+    }
+    _, created = _create_idempotent_notification(
+        user,
+        kind=Notification.Kind.MONTHLY_REPORT,
+        due_at=ref_now,
+        payload=payload,
+        idempotency_key=key,
+    )
+    return 1 if created else 0
+
+
 def run_scheduled_jobs(
     *,
     now: datetime | None = None,
@@ -403,7 +467,7 @@ def run_scheduled_jobs(
     skip_gmail: bool = False,
     skip_memory: bool = False,
 ) -> SchedulerRunReport:
-    """Execute all idempotent Phase 7 scheduled jobs across active users."""
+    """Execute all idempotent scheduled jobs across active users."""
     started = time_mod.monotonic()
     ref_now = timezone.localtime(now or timezone.now())
     local_time = ref_now.time()
@@ -416,6 +480,7 @@ def run_scheduled_jobs(
     checkins_created = 0
     regret_created = 0
     renewals_created = 0
+    monthly_reports_created = 0
     gmail_syncs = 0
     gmail_queued = 0
     memory_refreshed = 0
@@ -445,6 +510,11 @@ def run_scheduled_jobs(
             )
             regret_created += r_cnt
             renewals_created += ren_cnt
+
+            monthly_reports_created += _schedule_monthly_report_for_user(
+                user,
+                ref_now=ref_now,
+            )
 
             g_run, g_q = _schedule_gmail_sync_for_user(
                 user,
@@ -487,14 +557,16 @@ def run_scheduled_jobs(
         quiet_deferred=quiet_deferred,
         dry_run=dry_run,
         duration_ms=duration_ms,
+        monthly_reports_created=monthly_reports_created,
     )
     logger.info(
         "scheduled_jobs_done users=%s checkins=%s regret=%s renewals=%s "
-        "gmail_syncs=%s memory=%s emails=%s quiet_deferred=%s dry_run=%s ms=%s",
+        "monthly=%s gmail_syncs=%s memory=%s emails=%s quiet_deferred=%s dry_run=%s ms=%s",
         report.users_scanned,
         report.checkins_created,
         report.regret_alerts_created,
         report.renewals_created,
+        report.monthly_reports_created,
         report.gmail_syncs_run,
         report.memory_summaries_refreshed,
         report.emails_sent,

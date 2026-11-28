@@ -83,7 +83,7 @@
           </a>
         </li>
         <li>
-          <a class="nav-link" href="{% url 'skin_report' %}" {% if active_nav == "report" %}aria-current="page"{% endif %}>
+          <a class="nav-link" href="{% if request.user.is_authenticated %}{% url 'reports:monthly' %}{% else %}{% url 'skin_report' %}{% endif %}" {% if active_nav == "report" %}aria-current="page"{% endif %}>
             {% include "partials/icon.html" with name="report" size=20 %}
             <span>Report</span>
           </a>

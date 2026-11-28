@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ report.month_label }} Monthly Report — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">{{ report.month_label }} Monthly Report</h1>
+      <p class="page-subtitle">Promise vs. reality, cost per use, and your calm month-end verdict.</p>
+    </div>
+    <div class="btn-row no-print">
+      <button type="button" class="btn btn-primary" data-print-report {% if not report.rows %}disabled{% endif %}>
+        {% include "partials/icon.html" with name="printer" size=18 %}
+        <span>Print / Save PDF</span>
+      </button>
+      <a class="btn btn-secondary" href="{% url 'reports:export_csv' %}?month={{ report.month_iso }}">Download CSV</a>
+      <a class="btn btn-ghost" href="{% url 'ledger:allocation' %}">Adjust budget split</a>
+    </div>
+  </div>
+
+  <div class="stack">
+    <section class="card card-soft no-print" aria-labelledby="month-picker-heading">
+      <div class="meta-row">
+        <div>
+          <h2 id="month-picker-heading" style="margin-block-end: 0.25rem;">Reporting month</h2>
+          <p class="hint" style="margin-block-end: 0;">
+            Showing {{ report.month_start|date:"M d" }}–{{ report.month_end|date:"M d, Y" }} · Reviewed {{ report.reviewed_count }} of {{ report.rows|length }} item(s).
+          </p>
+        </div>
+        <form method="get" action="{% url 'reports:monthly' %}" class="btn-row" style="align-items: center;">
+          <a class="btn btn-ghost btn-sm" href="{% url 'reports:monthly' %}?month={{ report.prev_month_iso }}">Prev</a>
+          <label for="report-month-input" class="visually-hidden">Select month</label>
+          <input id="report-month-input" name="month" type="month" class="input" style="inline-size: auto;" value="{{ report.month_iso }}">
+          <button type="submit" class="btn btn-secondary btn-sm">Go</button>
+          <a class="btn btn-ghost btn-sm" href="{% url 'reports:monthly' %}?month={{ report.next_month_iso }}">Next</a>
+        </form>
+      </div>
+    </section>
+
+    <section class="buddy-note" aria-labelledby="summary-heading">
+      <div class="buddy-label">
+        {% include "partials/icon.html" with name="sparkles" size=16 %}
+        <span id="summary-heading">Month-end buddy summary</span>
+      </div>
+      <p>{{ report.buddy_summary }}</p>
+      <div class="btn-row">
+        <span class="badge badge-okay">Budget: {{ report.budget_formatted }}</span>
+        <span class="badge badge-okay">Tracked: {{ report.spent_formatted }}/mo</span>
+        <span class="badge {% if report.potential_savings %}badge-good{% else %}badge-okay{% endif %}">Potential savings: {{ report.savings_formatted }}/mo</span>
+        <span class="badge {% if report.optimism.is_ready %}badge-good{% else %}badge-okay{% endif %}">{{ report.optimism.status_label }}</span>
+      </div>
+      <p class="hint" style="margin-block-start: 0.65rem; margin-block-end: 0;">
+        {{ report.optimism.summary_text }} Usage math &amp; guidance only — not financial, legal, or tax advice.
+      </p>
+    </section>
+
+    {% if report.rows %}
+      <div class="grid-2">
+        <figure class="card" style="margin: 0;">
+          <figcaption><h2>Promised vs. actual uses</h2></figcaption>
+          <div class="chart-box">
+            <canvas id="promised-actual-chart" aria-label="Bar chart comparing promised uses and actual uses per item"></canvas>
+          </div>
+          <div class="table-scroll" role="region" aria-label="Promised versus actual uses table" tabindex="0">
+            <table class="data-table">
+              <caption>Promised vs. actual uses for {{ report.month_label }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Item</th>
+                  <th scope="col">Promised</th>
+                  <th scope="col">Actual</th>
+                  <th scope="col">Cost / use</th>
+                  <th scope="col">Verdict</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in report.rows %}
+                  <tr>
+                    <td>{{ row.commitment.merchant }}</td>
+                    <td>{% if row.promised_uses is not None %}{{ row.promised_uses }}{% else %}Not sure{% endif %}</td>
+                    <td>{{ row.actual_uses }}</td>
+                    <td>{{ row.cost_per_use_formatted }}</td>
+                    <td>{{ row.effective_verdict_label }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </figure>
+
+        <figure class="card" style="margin: 0;">
+          <figcaption><h2>Budget vs. spent</h2></figcaption>
+          <div class="chart-box">
+            <canvas id="budget-spent-chart" aria-label="Bar chart comparing monthly budget, tracked spend, and projected spend after recommendations"></canvas>
+          </div>
+          <h3 style="margin-block-start: 1.25rem;">Discretionary ratio bar</h3>
+          <div class="ratio-bar" role="img" aria-label="Suggested discretionary allocation ratio bar">
+            {% for seg in report.allocation_bars %}
+              <div class="ratio-seg ratio-seg-{{ seg.seg_index }}" style="inline-size: {{ seg.pct_of_budget }}%;" title="{{ seg.merchant }}: {{ seg.suggested_formatted }}"></div>
+            {% endfor %}
+            <div class="ratio-seg ratio-seg-leftover" style="inline-size: {{ report.allocation.leftover_pct }}%;" title="Leftover: {{ report.leftover_formatted }}"></div>
+          </div>
+          <p class="hint" style="margin-block-start: 0.75rem; margin-block-end: 0;">
+            Budget: {{ report.budget_formatted }} · After suggested changes: {{ report.projected_formatted }}/mo · Suggested leftover: {{ report.leftover_formatted }}.
+          </p>
+        </figure>
+      </div>
+
+      <section class="card" aria-labelledby="verdict-heading">
+        <div class="meta-row">
+          <div>
+            <h2 id="verdict-heading">Your month-end verdict</h2>
+            <p class="hint">Confirm your final usage counts, whether each commitment felt worth keeping, and what you plan to do next.</p>
+          </div>
+          <span class="badge {% if report.reviewed_count == report.rows|length %}badge-good{% else %}badge-okay{% endif %}">
+            {{ report.reviewed_count }} / {{ report.rows|length }} saved
+          </span>
+        </div>
+
+        <form method="post" action="{% url 'reports:monthly' %}?month={{ report.month_iso }}" class="stack">
+          {% csrf_token %}
+          {% for row in report.rows %}
+            <article class="card card-soft" aria-labelledby="rev-item-{{ row.commitment.pk }}">
+              <div class="meta-row">
+                <div>
+                  <h3 id="rev-item-{{ row.commitment.pk }}">
+                    <a href="{% url 'ledger:detail' row.commitment.pk %}">{{ row.commitment.merchant }}</a>
+                  </h3>
+                  <div class="hint">
+                    {{ row.amount_formatted }} ({{ row.commitment.get_billing_cycle_display }}) · {{ row.cost_per_use_formatted }}/use · Suggested: <strong>{{ row.recommendation.action_label }}</strong>
+                  </div>
+                </div>
+                <span class="badge {% if row.effective_verdict_tone == 'good' %}badge-good{% elif row.effective_verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
+                  {{ row.effective_verdict_label }}
+                </span>
+              </div>
+
+              <div class="field-row" style="margin-block-start: 0.75rem;">
+                <div class="field" style="margin-block-end: 0;">
+                  <span>Actual uses in {{ report.month_label }}</span>
+                  <div class="stepper" data-stepper data-min="0" data-max="60" data-promised="{{ row.promised_chart_value }}">
+                    <button type="button" class="stepper-btn" data-stepper-delta="-1" aria-label="Decrease {{ row.commitment.merchant }} uses">
+                      {% include "partials/icon.html" with name="minus" size=16 %}
+                    </button>
+                    <span class="stepper-value" data-stepper-value>{{ row.actual_uses }}</span>
+                    <input type="hidden" name="actual_{{ row.commitment.pk }}" data-stepper-input value="{{ row.actual_uses }}">
+                    <button type="button" class="stepper-btn" data-stepper-delta="1" aria-label="Increase {{ row.commitment.merchant }} uses">
+                      {% include "partials/icon.html" with name="plus" size=16 %}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="field" style="margin-block-end: 0;">
+                  <label for="rating-{{ row.commitment.pk }}">Worth rating (1–5)</label>
+                  <select id="rating-{{ row.commitment.pk }}" name="rating_{{ row.commitment.pk }}">
+                    <option value="">Keep current</option>
+                    <option value="5" {% if row.user_rating == 5 %}selected{% endif %}>5 — Truly worth it</option>
+                    <option value="4" {% if row.user_rating == 4 %}selected{% endif %}>4 — Solid value</option>
+                    <option value="3" {% if row.user_rating == 3 %}selected{% endif %}>3 — Mixed / Okay</option>
+                    <option value="2" {% if row.user_rating == 2 %}selected{% endif %}>2 — Underused</option>
+                    <option value="1" {% if row.user_rating == 1 %}selected{% endif %}>1 — Regret keeping</option>
+                  </select>
+                </div>
+
+                <div class="field" style="margin-block-end: 0;">
+                  <label for="verdict-{{ row.commitment.pk }}">Worth verdict</label>
+                  <select id="verdict-{{ row.commitment.pk }}" name="verdict_{{ row.commitment.pk }}">
+                    {% for val, label in verdict_choices %}
+                      <option value="{{ val }}" {% if row.effective_verdict == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+
+                <div class="field" style="margin-block-end: 0;">
+                  <label for="renew-{{ row.commitment.pk }}">Renewal decision</label>
+                  <select id="renew-{{ row.commitment.pk }}" name="renew_{{ row.commitment.pk }}">
+                    {% for val, label in renew_choices %}
+                      <option value="{{ val }}" {% if row.effective_renew_decision == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              <p class="hint" style="margin-block-start: 0.6rem; margin-block-end: 0;">
+                {{ row.recommendation.reason }}
+                {% if row.commitment.cancel_url %}
+                  · <a href="{{ row.commitment.cancel_url }}" rel="noopener noreferrer">Manage / cancel page</a>
+                {% endif %}
+              </p>
+            </article>
+          {% endfor %}
+
+          <div class="btn-row no-print">
+            <button type="submit" class="btn btn-primary">Save month-end review</button>
+            <a class="btn btn-secondary" href="{% url 'reports:export_csv' %}?month={{ report.month_iso }}">Export CSV</a>
+          </div>
+        </form>
+      </section>
+    {% else %}
+      <section class="card empty-state" aria-labelledby="empty-report-heading">
+        {% include "partials/illustration_empty.html" %}
+        <h2 id="empty-report-heading">No commitments in {{ report.month_label }} yet</h2>
+        <p>Add a subscription, membership, or bill to see your promised vs. actual charts, verdict, and CSV export.</p>
+        <a class="btn btn-primary" href="{% url 'ledger:add' %}">Add your first commitment</a>
+      </section>
+    {% endif %}
+  </div>
+
+  {{ report.chart_payload|json_script:"report-chart-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{% static 'vendor/chart.umd.min.js' %}" defer></script>
+  <script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}
