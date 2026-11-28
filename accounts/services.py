@@ -134,6 +134,8 @@ def update_profile_settings(
     profile.quiet_hours_end = cleaned_data["quiet_hours_end"]
     profile.age_confirmed = bool(cleaned_data.get("age_confirmed", False))
     profile.ask_less = bool(cleaned_data.get("ask_less", False))
+    profile.email_reminders_enabled = bool(cleaned_data.get("email_reminders_enabled", False))
+    profile.next_reminder_at = None
     profile.save()
     return profile
 

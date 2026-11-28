@@ -24,6 +24,7 @@ urlpatterns = [
     path("", include("accounts.urls")),
     path("", include("ai.urls")),
     path("", include("gmail_sync.urls")),
+    path("", include("notifications.urls")),
     path("ledger/", include("ledger.urls")),
     path("accounts/", include("allauth.urls")),
     path("health/", health_view, name="health"),

@@ -137,6 +137,10 @@ class UserSettingsForm(forms.Form):
         required=False,
         label="Ask me less (longer cooldown between prompts)",
     )
+    email_reminders_enabled = forms.BooleanField(
+        required=False,
+        label="Send calm email summaries for due alerts (in-app inbox always stays on)",
+    )
     age_confirmed = forms.BooleanField(
         required=False,
         label="I confirm I am 18 or older (required for optional Gmail connection)",

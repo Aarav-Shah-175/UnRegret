@@ -16,7 +16,9 @@ All user-owned data is strictly scoped to `request.user` in every view and servi
 - `quiet_hours_start`: `TimeField(default=22:00)`
 - `quiet_hours_end`: `TimeField(default=08:00)`
 - `age_confirmed`: `BooleanField(default=False)` — must be `True` before Gmail connection is offered
-- `ask_less`: `BooleanField(default=False)` — lowers question cadence
+- `ask_less`: `BooleanField(default=False)` — lowers question cadence and daily prompt cap
+- `email_reminders_enabled`: `BooleanField(default=True)` — enables email digest delivery outside quiet hours
+- `next_reminder_at`: `DateTimeField(null=True, blank=True)` — next scheduled check-in prompt timestamp
 - `onboarding_completed`: `BooleanField(default=False)`
 - `onboarding_step`: `PositiveSmallIntegerField(default=1)`
 - `created_at`, `updated_at`: timestamps

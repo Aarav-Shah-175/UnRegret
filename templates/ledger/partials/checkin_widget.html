@@ -6,6 +6,7 @@
         <span>Quick check-in</span>
       </span>
       <h2 id="checkin-heading">Did you use {{ summary.commitment.merchant }}?</h2>
+      <p class="hint" style="margin: 0.2rem 0 0;">1-tap check-in to compare promise vs actual — skippable anytime.</p>
     </div>
     <span class="badge {% if summary.verdict_tone == 'good' %}badge-good{% elif summary.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
       {% if summary.promised_uses %}
@@ -65,6 +66,9 @@
       <button class="btn btn-secondary" type="submit" name="choice" value="no">
         {% include "partials/icon.html" with name="x" size=18 %}
         <span>No</span>
+      </button>
+      <button class="btn btn-ghost" type="submit" name="choice" value="skip">
+        <span>Skip for now</span>
       </button>
       {% if surface == "dashboard" %}
         <a class="btn btn-ghost" href="{% url 'ledger:detail' summary.commitment.pk %}">Open item</a>

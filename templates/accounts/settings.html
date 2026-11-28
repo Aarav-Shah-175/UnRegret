@@ -104,6 +104,10 @@
             <input id="{{ form.ask_less.id_for_label }}" name="{{ form.ask_less.html_name }}" type="checkbox" {% if form.ask_less.value %}checked{% endif %}>
             <span><strong>{{ form.ask_less.label }}</strong></span>
           </label>
+          <label class="choice-tile" for="{{ form.email_reminders_enabled.id_for_label }}">
+            <input id="{{ form.email_reminders_enabled.id_for_label }}" name="{{ form.email_reminders_enabled.html_name }}" type="checkbox" {% if form.email_reminders_enabled.value %}checked{% endif %}>
+            <span><strong>{{ form.email_reminders_enabled.label }}</strong></span>
+          </label>
           <label class="choice-tile" for="{{ form.age_confirmed.id_for_label }}">
             <input id="{{ form.age_confirmed.id_for_label }}" name="{{ form.age_confirmed.html_name }}" type="checkbox" {% if form.age_confirmed.value %}checked{% endif %}>
             <span><strong>{{ form.age_confirmed.label }}</strong></span>

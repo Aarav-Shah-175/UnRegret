@@ -36,6 +36,7 @@ from engine import (
     recommend_renewal_action,
 )
 from ledger.models import Commitment, PromisePlan, UsageEvent
+from notifications.etiquette import evaluate_checkin_etiquette
 from notifications.models import PromptLog
 from reports.models import MonthlyReview
 
@@ -96,6 +97,7 @@ class DashboardSummary:
     upcoming_timeline: list[TimelineEntry]
     checkin_candidate: CommitmentSummary | None
     business_split: dict[str, object] | None
+    checkin_paused_message: str = ""
 
 
 def list_user_commitments(
@@ -215,8 +217,10 @@ def record_usage_checkin(
     day = event_date or timezone.localdate()
     question_key = f"checkin:{commitment.pk}:{day.isoformat()}"
 
-    if choice == "no":
+    if choice in ("no", "skip"):
         PromptLog.objects.create(user=user, question_key=question_key, skipped=True)
+        if choice == "skip":
+            return None, "No rush — skipped for now without cluttering your day."
         return None, "Got it — noted no use for today. Honest data helps without guilt."
 
     bounded_count = 1 if choice == "yes" else max(1, min(int(count), 60))
@@ -611,11 +615,14 @@ def summarize_user_dashboard(
         for s in active_summaries
         if s.commitment.billing_cycle != Commitment.BillingCycle.ONE_TIME
     ]
-    checkin_candidate = (
-        recurring_active[0]
-        if recurring_active
-        else (active_summaries[0] if active_summaries else None)
+    ordered_pool = recurring_active if recurring_active else active_summaries
+    etiquette = evaluate_checkin_etiquette(
+        user,
+        profile,
+        [s.commitment.pk for s in ordered_pool],
     )
+    by_pk = {s.commitment.pk: s for s in ordered_pool}
+    checkin_candidate = by_pk.get(etiquette.candidate_id) if etiquette.candidate_id else None
 
     business_split: dict[str, object] | None = None
     if role_config.separate_personal_business:
@@ -656,6 +663,7 @@ def summarize_user_dashboard(
         upcoming_timeline=upcoming_timeline,
         checkin_candidate=checkin_candidate,
         business_split=business_split,
+        checkin_paused_message=etiquette.paused_message,
     )
 
 
