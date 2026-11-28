@@ -55,3 +55,8 @@
 - **Context:** Mounting `/accounts/dev-login/` conditionally at URL-import time prevented Django `@override_settings(DEBUG=True)` tests from reaching the route whenever `.env` set `DEBUG=False`.
 - **Decision:** Register `/accounts/dev-login/` in `accounts/urls.py` and check `if not settings.DEBUG: raise Http404("Not found")` inside `dev_login_view` before checking the HTTP method.
 - **Why:** Keeps `dev_login` strictly 404 (on both GET and POST) whenever `DEBUG=False` in production or local `.env`, while allowing test suites to toggle `DEBUG` deterministically.
+
+## ADR-012: Reusing `PreferenceWeight` & Current-Month `MonthlyReview` for Ratings
+- **Context:** Worth scores need optional `"was it worth it?"` (`1..5`) ratings and allocation needs per-item `1..5` preference weights without forcing extra migrations on Phase 2's frozen schema.
+- **Decision:** Persist preference slider weights via `accounts.PreferenceWeight` and persist `"was it worth it?"` taps via current-month `reports.MonthlyReview(user_rating=...)`, computing cost-per-use baselines from the user's other active/prior category usage events or labeled generic currency defaults.
+- **Why:** Reuses normalized Phase 2 tables cleanly while ensuring zero-history items carry explicit generic-baseline labeling.
