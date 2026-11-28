@@ -174,3 +174,151 @@ def dev_login_or_create_user(email: str, first_name: str = "") -> Any:
         user.save()
     get_or_create_profile(user)
     return user
+
+
+def export_user_data_payload(user: AbstractBaseUser) -> dict[str, object]:
+    """Export all user-owned UnRegret data as a sanitized JSON-serializable dictionary."""
+    from ai.models import AiNote
+    from ledger.models import PromisePlan, UsageEvent
+
+    profile = get_or_create_profile(user)
+    gmail_conn = GmailConnection.objects.filter(user=user).first()
+    commitments = list(
+        Commitment.objects.filter(user=user)
+        .select_related("promise_plan")
+        .order_by("created_at", "id")
+    )
+    commitment_ids = [c.pk for c in commitments]
+    events = list(
+        UsageEvent.objects.filter(commitment_id__in=commitment_ids).order_by("date", "id")
+    )
+    ai_notes = list(
+        AiNote.objects.filter(commitment_id__in=commitment_ids).order_by("created_at", "id")
+    )
+
+    events_by_cid: dict[int, list[dict[str, object]]] = {}
+    for ev in events:
+        events_by_cid.setdefault(ev.commitment_id, []).append(
+            {"date": ev.date.isoformat(), "count": ev.count}
+        )
+
+    notes_by_cid: dict[int, list[dict[str, object]]] = {}
+    for note in ai_notes:
+        notes_by_cid.setdefault(note.commitment_id, []).append(
+            {
+                "text": note.text,
+                "facts_used": note.facts_used,
+                "created_at": note.created_at.isoformat(),
+            }
+        )
+
+    serialized_commitments: list[dict[str, object]] = []
+    for item in commitments:
+        try:
+            promised = item.promise_plan.promised_uses_per_month
+        except PromisePlan.DoesNotExist:
+            promised = None
+        serialized_commitments.append(
+            {
+                "id": item.pk,
+                "merchant": item.merchant,
+                "category": item.category,
+                "amount": str(item.amount),
+                "currency": item.currency,
+                "billing_cycle": item.billing_cycle,
+                "next_due": item.next_due.isoformat() if item.next_due else None,
+                "cancel_deadline": (
+                    item.cancel_deadline.isoformat() if item.cancel_deadline else None
+                ),
+                "source": item.source,
+                "status": item.status,
+                "personal_or_business": item.personal_or_business,
+                "confirmed": item.confirmed,
+                "sender_domain": item.sender_domain,
+                "evidence_snippet": item.evidence_snippet,
+                "cancel_url": item.cancel_url,
+                "promised_uses_per_month": promised,
+                "usage_events": events_by_cid.get(item.pk, []),
+                "ai_notes": notes_by_cid.get(item.pk, []),
+            }
+        )
+
+    return {
+        "account": {
+            "email": getattr(user, "email", ""),
+            "username": getattr(user, "username", ""),
+            "first_name": getattr(user, "first_name", ""),
+        },
+        "profile": {
+            "role": profile.role,
+            "monthly_budget": (
+                str(profile.monthly_budget) if profile.monthly_budget is not None else None
+            ),
+            "currency": profile.currency,
+            "locale": profile.locale,
+            "purposes": list(profile.purposes or []),
+            "check_in_frequency": profile.check_in_frequency,
+            "custom_check_in_days": profile.custom_check_in_days,
+            "quiet_hours_start": profile.quiet_hours_start.isoformat(),
+            "quiet_hours_end": profile.quiet_hours_end.isoformat(),
+            "age_confirmed": profile.age_confirmed,
+            "ask_less": profile.ask_less,
+            "email_reminders_enabled": profile.email_reminders_enabled,
+        },
+        "preference_weights": [
+            {
+                "category": w.category,
+                "commitment_id": w.commitment_id,
+                "weight": w.weight,
+            }
+            for w in PreferenceWeight.objects.filter(user=user).order_by("id")
+        ],
+        "gmail_connection": (
+            {
+                "status": gmail_conn.status,
+                "scope": gmail_conn.scope,
+                "last_sync": gmail_conn.last_sync.isoformat() if gmail_conn.last_sync else None,
+            }
+            if gmail_conn is not None
+            else None
+        ),
+        "commitments": serialized_commitments,
+        "monthly_reviews": [
+            {
+                "commitment_id": r.commitment_id,
+                "month": r.month.isoformat(),
+                "actual_use": r.actual_use,
+                "user_rating": r.user_rating,
+                "verdict": r.verdict,
+                "renew_decision": r.renew_decision,
+            }
+            for r in MonthlyReview.objects.filter(user=user).order_by("month", "commitment_id")
+        ],
+        "memory_notes": [
+            {
+                "kind": m.kind,
+                "text": m.text,
+                "source": m.source,
+                "created_at": m.created_at.isoformat(),
+            }
+            for m in MemoryNote.objects.filter(user=user).order_by("created_at", "id")
+        ],
+        "prompt_logs": [
+            {
+                "question_key": log.question_key,
+                "asked_at": log.asked_at.isoformat(),
+                "skipped": log.skipped,
+            }
+            for log in PromptLog.objects.filter(user=user).order_by("asked_at", "id")
+        ],
+        "notifications": [
+            {
+                "kind": n.kind,
+                "due_at": n.due_at.isoformat(),
+                "sent_at": n.sent_at.isoformat() if n.sent_at else None,
+                "read_at": n.read_at.isoformat() if n.read_at else None,
+                "payload": n.payload,
+            }
+            for n in Notification.objects.filter(user=user).order_by("due_at", "id")
+        ],
+    }

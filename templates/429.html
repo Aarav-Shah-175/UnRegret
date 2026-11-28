@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Take a short breather — {{ app_name|default:"UnRegret" }}{% endblock %}
+
+{% block content %}
+  <section class="card card-coral empty-state" aria-labelledby="err-429-title">
+    <h1 id="err-429-title" tabindex="-1">Slowing down for a moment</h1>
+    <p>
+      Too many rapid requests hit {{ scope|default:"this action" }}. Wait about {{ retry_after|default:60 }} seconds and try again — manual tracking keeps working calmly meanwhile.
+    </p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{% url 'home' %}">Back to Dashboard</a>
+      <a class="btn btn-secondary" href="{% url 'accounts:privacy' %}">Privacy &amp; data</a>
+    </div>
+  </section>
+{% endblock %}

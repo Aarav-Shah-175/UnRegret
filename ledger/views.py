@@ -263,7 +263,6 @@ def commitment_checkin_view(request: HttpRequest, pk: int) -> HttpResponse:
 
     if request.headers.get("HX-Request") == "true":
         dashboard = summarize_user_dashboard(request.user) if surface == "dashboard" else None
-        dashboard = summarize_user_dashboard(request.user) if surface == "dashboard" else None
         return render(
             request,
             "ledger/partials/checkin_htmx_response.html",
