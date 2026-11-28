@@ -1,0 +1,194 @@
+"""Unit tests for the pure-Python worthiness rules engine."""
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+
+from engine import (
+    EngineThresholds,
+    RoleConfig,
+    compute_cost_per_use,
+    compute_optimism_multiplier,
+    compute_utilization,
+    evaluate_regret_window,
+    get_role_config,
+    has_sufficient_pattern_data,
+    normalize_monthly_cost,
+)
+
+
+def test_compute_utilization_caps_and_handles_missing_promises() -> None:
+    """Utilization divides actual by promised, caps at 1.5, and returns None when unset."""
+    assert compute_utilization(9, 12) == pytest.approx(0.75)
+    assert compute_utilization(0, 10) == 0.0
+    assert compute_utilization(-3, 10) == 0.0
+    assert compute_utilization(24, 12) == 1.5
+    assert compute_utilization(24, 12, cap=2.0) == 2.0
+    assert compute_utilization(5, None) is None
+    assert compute_utilization(5, 0) is None
+    assert compute_utilization(5, -2) is None
+
+    with pytest.raises(ValueError):
+        compute_utilization(5, 10, cap=0)
+
+
+def test_compute_cost_per_use_avoids_zero_division_and_rounds_half_up() -> None:
+    """Cost per use falls back to divisor 1 on zero uses and rounds to 2 decimals."""
+    assert compute_cost_per_use(Decimal("1200.00"), 0) == Decimal("1200.00")
+    assert compute_cost_per_use(Decimal("1200.00"), 1) == Decimal("1200.00")
+    assert compute_cost_per_use(Decimal("1200.00"), 8) == Decimal("150.00")
+    assert compute_cost_per_use(Decimal("499.00"), 3) == Decimal("166.33")
+    assert compute_cost_per_use("10.01", 2) == Decimal("5.01")
+
+    with pytest.raises(ValueError):
+        compute_cost_per_use(Decimal("-1.00"), 2)
+
+
+def test_normalize_monthly_cost_across_cycles() -> None:
+    """Billing cycle amounts convert predictably into monthly costs."""
+    assert normalize_monthly_cost(Decimal("499.00"), "monthly") == Decimal("499.00")
+    assert normalize_monthly_cost(Decimal("1200.00"), "yearly") == Decimal("100.00")
+    assert normalize_monthly_cost(Decimal("300.00"), "quarterly") == Decimal("100.00")
+    assert normalize_monthly_cost(Decimal("100.00"), "weekly") == Decimal("433.33")
+    assert normalize_monthly_cost(Decimal("2500.00"), "one_time") == Decimal("0.00")
+
+    with pytest.raises(ValueError):
+        normalize_monthly_cost(Decimal("100.00"), "daily")
+
+
+def test_has_sufficient_pattern_data_enforces_minimum_three() -> None:
+    """Pattern detection never fires with fewer than three data points."""
+    assert has_sufficient_pattern_data(0) is False
+    assert has_sufficient_pattern_data(2) is False
+    assert has_sufficient_pattern_data(3) is True
+    assert has_sufficient_pattern_data([0.5, 0.8]) is False
+    assert has_sufficient_pattern_data([0.5, 0.8, 1.0]) is True
+    assert has_sufficient_pattern_data(2, minimum=2) is True
+
+    with pytest.raises(TypeError):
+        has_sufficient_pattern_data(True)
+
+
+def test_compute_optimism_multiplier_requires_three_data_points() -> None:
+    """Fewer than 3 data points must report 'Too early to tell'."""
+    too_early_two = compute_optimism_multiplier([0.5, 0.8])
+    assert too_early_two.is_ready is False
+    assert too_early_two.multiplier is None
+    assert too_early_two.data_points == 2
+    assert "too early to tell" in too_early_two.status_label.lower()
+
+    with_nulls = compute_optimism_multiplier([0.5, None, 0.9, None])
+    assert with_nulls.is_ready is False
+    assert with_nulls.data_points == 2
+
+    optimistic = compute_optimism_multiplier([0.25, 0.5, 0.45])
+    assert optimistic.is_ready is True
+    assert optimistic.multiplier == 0.4
+    assert optimistic.data_points == 3
+
+    ahead = compute_optimism_multiplier([1.0, 1.2, 1.1])
+    assert ahead.is_ready is True
+    assert ahead.multiplier == 1.1
+    assert "ahead" in ahead.status_label.lower()
+
+    custom_min = compute_optimism_multiplier([0.5, 0.7], min_data_points=2)
+    assert custom_min.is_ready is True
+    assert custom_min.multiplier == 0.6
+
+
+@pytest.mark.parametrize(
+    ("days_offset", "expected_checkpoint", "expected_urgency"),
+    [
+        (30, 30, "heads_up"),
+        (14, 14, "soon"),
+        (7, 7, "urgent"),
+        (1, 1, "critical"),
+        (0, 1, "critical"),
+    ],
+)
+def test_evaluate_regret_window_checkpoints(
+    days_offset: int,
+    expected_checkpoint: int,
+    expected_urgency: str,
+) -> None:
+    """Regret windows match exact 30, 14, 7, 1 day thresholds cleanly."""
+    today = date(2026, 6, 1)
+    deadline = today + timedelta(days=days_offset)
+    alert = evaluate_regret_window(deadline, today, 0.25, renewal_threshold=0.40)
+
+    assert alert is not None
+    assert alert.days_left == days_offset
+    assert alert.checkpoint_days == expected_checkpoint
+    assert alert.urgency == expected_urgency
+    assert alert.utilization_percent == 25
+    assert alert.is_below_threshold is True
+
+
+def test_evaluate_regret_window_ignores_expired_and_distant_deadlines() -> None:
+    """Deadlines outside [0, max(alert_days)] or None return no alert."""
+    today = date(2026, 6, 1)
+    assert evaluate_regret_window(None, today, 0.2) is None
+    assert evaluate_regret_window(today - timedelta(days=1), today, 0.2) is None
+    assert evaluate_regret_window(today + timedelta(days=31), today, 0.2) is None
+
+    custom_alert = evaluate_regret_window(
+        today + timedelta(days=10),
+        today,
+        None,
+        alert_days=(10, 3),
+    )
+    assert custom_alert is not None
+    assert custom_alert.checkpoint_days == 10
+    assert custom_alert.utilization_percent is None
+    assert custom_alert.is_below_threshold is False
+
+
+def test_get_role_config_thresholds_and_configurable_overrides() -> None:
+    """Roles change review thresholds and UI tone notes without altering math."""
+    student = get_role_config("student")
+    employee = get_role_config("employee")
+    business = get_role_config("business")
+    other = get_role_config("unknown-role")
+
+    assert student.renewal_utilization_threshold == 0.50
+    assert student.strict_budget_sensitivity is True
+    assert student.suggest_cheaper_or_student_plan is True
+
+    assert employee.renewal_utilization_threshold == 0.40
+    assert employee.strict_budget_sensitivity is False
+
+    assert business.renewal_utilization_threshold == 0.40
+    assert business.separate_personal_business is True
+    assert business.no_tax_advice is True
+
+    assert other.role == "other"
+    assert other.renewal_utilization_threshold == 0.40
+
+    custom_thresholds = EngineThresholds(
+        student_renewal_threshold=0.60,
+        default_renewal_threshold=0.45,
+    )
+    assert (
+        get_role_config("student", thresholds=custom_thresholds).renewal_utilization_threshold
+        == 0.60
+    )
+    assert (
+        get_role_config("employee", thresholds=custom_thresholds).renewal_utilization_threshold
+        == 0.45
+    )
+
+    override = RoleConfig(
+        role="student",
+        renewal_utilization_threshold=0.55,
+        strict_budget_sensitivity=True,
+        suggest_cheaper_or_student_plan=False,
+        separate_personal_business=False,
+        no_tax_advice=False,
+        tone_note="Custom student override.",
+    )
+    assert get_role_config("student", overrides={"student": override}) == override
+
+    # Verify core math stays identical regardless of role.
+    assert compute_utilization(4, 10) == 0.4
+    assert compute_cost_per_use(Decimal("500.00"), 4) == Decimal("125.00")
