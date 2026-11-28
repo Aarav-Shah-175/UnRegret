@@ -1,7 +1,7 @@
 # UnRegret Progress
 
 ## Current Status
-- **Active Phase:** Phase 7 — Scheduler, question etiquette, and calm notifications (awaiting Gate 7 review & free email / cron choice)
+- **Active Phase:** Phase 7 — Scheduler, question etiquette, and calm notifications (awaiting Gate 7 review & optional live Brevo `.env` verification)
 - **Active Branch:** `phase/7-notifications`
 - **Latest Tag:** `v0.6` (pushed `main`, `v0.0`–`v0.6` to `origin`)
 
@@ -25,10 +25,10 @@
 - [x] **Phase 7:**
   - Wrote [phase-7-plan.md](./artifacts/phase-7-plan.md) and documented local/hosted 15-minute scheduling in [SCHEDULER.md](./SCHEDULER.md).
   - Added `UserProfile.email_reminders_enabled` & `next_reminder_at` (`accounts/migrations/0002_...`), Settings email reminder toggle, `notifications/cadence.py` (pure intervals & overnight quiet hours), `notifications/etiquette.py` (daily caps, skip cooldowns, no consecutive repeat, `ask_less`), and `"Skip for now"` check-in support.
-  - Built idempotent `python manage.py run_scheduled_jobs` (`checkins`, `regret_window`, `renewal`, optional `gmail_sync`, `memory` summarization, and quiet-hours-safe Django 6.1 `MAILERS` digest email via console backend).
-  - Built `/notifications/` inbox + HTMX live `Mark read` OOB badge/header counter sync, `UNREAD_NOTIFICATIONS_COUNT`, 6 test suites (`tests/test_notifications.py`), Chrome QA (`360px`, `768px`, `1280px`), and [phase-7-walkthrough.md](./artifacts/phase-7-walkthrough.md).
+  - Built idempotent `python manage.py run_scheduled_jobs` (`checkins`, `regret_window`, `renewal`, optional `gmail_sync`, `memory` summarization, and quiet-hours-safe Django 6.1 `MAILERS` digest email supporting `console` offline and Brevo SMTP via `.env`).
+  - Built `/notifications/` inbox + HTMX live `Mark read` OOB badge/header counter sync, `UNREAD_NOTIFICATIONS_COUNT`, 7 test suites (`tests/test_notifications.py`), Chrome QA (`360px`, `768px`, `1280px`), and [phase-7-walkthrough.md](./artifacts/phase-7-walkthrough.md).
 
 ## Next Up
-- User chooses free email option (`console` locally, or SMTP details in `.env` when ready) and scheduling setup (`15`-minute cron / Task Scheduler) via **NEED FROM YOU** steps.
+- User fills Brevo SMTP values in `.env` via **NEED FROM YOU** steps (or keeps `console` backend locally) and picks a 15-minute scheduler trigger.
 - Merge `phase/7-notifications` into `main`, tag `v0.7`, and push to `origin` once Gate 7 is approved.
 - **Phase 8:** Monthly report (`reports/`), final month-end user inputs, renewal decisions, Chart.js charts, print stylesheet, and CSV export.

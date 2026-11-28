@@ -28,7 +28,7 @@
   3. **Renewal reminders (`Notification.Kind.RENEWAL`)** for recurring commitments due within `7` days (`renewal:<user_id>:<item_id>:<due_date>`) with `engine.recommend_renewal_action` guidance.
   4. **Optional read-only Gmail sync:** Runs only when `GMAIL_ENABLED=True`, `18+` is confirmed, `status=CONNECTED`, and cooldown elapsed (`6h`, or `24h` when `ask_less=True`); queues a weekly `GMAIL_RECONNECT` alert if token access expired.
   5. **Memory summarization:** Refreshes `MemoryNote(kind="summary")` after a `7`-day cooldown when newer notes/usage events arrive, working offline with `AI_ENABLED=false` via deterministic templates.
-- **Quiet-hours-safe delivery:** Holds `Notification.sent_at=None` during quiet hours; outside quiet hours, batches pending user alerts into one calm plain-text digest email via Django 6.1 `EmailMessage(...).send(using="default")` (console backend by default) when `email_reminders_enabled=True`, then marks `sent_at=now`.
+- **Quiet-hours-safe delivery & Brevo SMTP support:** Holds `Notification.sent_at=None` during quiet hours; outside quiet hours, batches pending user alerts into one calm plain-text digest email via Django 6.1 `MAILERS["default"]` (`EmailMessage(...).send(using="default")`) when `email_reminders_enabled=True`, then marks `sent_at=now`. `config/settings/base.py` (`_build_default_mailer`) supports both `console.EmailBackend` (offline default) and `smtp.EmailBackend` (Brevo relay host/port/TLS/auth via `.env`).
 
 ### 5. In-App Notifications Inbox, Live Header Badge & Scheduler Docs
 - Mounted `/notifications/`, `/notifications/<pk>/read/`, and `/notifications/mark-all-read/` (`notifications/urls.py`, `notifications/views.py`, `config/urls.py`), strictly scoped to `request.user` (`404` across users).
@@ -42,14 +42,15 @@
 - `test_quiet_hours_defers_notifications_and_settings_disables_email`
 - `test_scheduled_memory_and_gmail_respect_flags_and_cooldowns`
 - `test_dry_run_command_inbox_mark_read_and_cross_user_isolation`
+- `test_django_mailer_builds_console_and_brevo_smtp_backends`
 
 ## Verification Results
-- `.\venv\Scripts\pre-commit.exe run --all-files`, `.\venv\Scripts\ruff.exe check .`, `.\venv\Scripts\ruff.exe format --check .`, `manage.py check`, `makemigrations --check --dry-run` -> clean (`116 files`).
+- `.\venv\Scripts\pre-commit.exe run --all-files`, `.\venv\Scripts\ruff.exe check .`, `.\venv\Scripts\ruff.exe format --check .`, `manage.py check`, `makemigrations --check --dry-run` -> clean (`117 files`).
 - `.\venv\Scripts\python.exe manage.py run_scheduled_jobs --dry-run` -> clean exit (`0`).
-- `.\venv\Scripts\pytest.exe` -> **78 passed** (`AI_ENABLED=False` and `GMAIL_ENABLED=False` offline defaults verified).
+- `.\venv\Scripts\pytest.exe` -> **79 passed** (`AI_ENABLED=False` and `GMAIL_ENABLED=False` offline defaults verified).
 - `.\venv\Scripts\pip-audit.exe` -> `No known vulnerabilities found`.
 - Browser QA on Chrome across `/notifications/` (`360x800`, `768x900`, `1280x850` + live HTMX `Mark read`), `/` Dashboard (`360x800`, `1280x850`), and `/settings/` (`1280x850`) -> zero JS/console errors, all requests HTTP `200`, and zero clipping or horizontal overflow.
 
 ## Still Open (Phase 8+)
-- **User Decision (Optional Live Email):** Pick a free transactional/SMTP email provider for `.env` (or keep `console` backend locally until Phase 10 deployment) and choose how to schedule the `15`-minute `run_scheduled_jobs` trigger locally/on your host.
+- **User Decision (Optional Live Brevo SMTP):** Fill `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and verified `DEFAULT_FROM_EMAIL` in `.env` (or keep `console` backend locally) and configure your preferred 15-minute `run_scheduled_jobs` trigger.
 - **Phase 8:** Monthly report generation (`reports/`), final month-end user check-in/review inputs, renewal decisions, Chart.js charts, print stylesheet, and CSV export.

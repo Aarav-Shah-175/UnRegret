@@ -156,13 +156,50 @@ STORAGES = {
     },
 }
 
+
+def _build_default_mailer(
+    *,
+    backend: str,
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+    use_tls: bool,
+    use_ssl: bool,
+    timeout: int,
+) -> dict[str, object]:
+    """Build Django 6.1 MAILERS['default'] config without passing SMTP options to console."""
+    cfg: dict[str, object] = {"BACKEND": backend}
+    if backend == "django.core.mail.backends.smtp.EmailBackend":
+        smtp_options: dict[str, object] = {
+            "host": host,
+            "port": port,
+            "username": username,
+            "password": password,
+            "timeout": timeout,
+        }
+        if use_ssl:
+            smtp_options["use_ssl"] = True
+        else:
+            smtp_options["use_tls"] = use_tls
+        cfg["OPTIONS"] = smtp_options
+    return cfg
+
+
 MAILERS = {
-    "default": {
-        "BACKEND": env.str(
+    "default": _build_default_mailer(
+        backend=env.str(
             "EMAIL_BACKEND",
             default="django.core.mail.backends.console.EmailBackend",
         ),
-    }
+        host=env.str("EMAIL_HOST", default="smtp-relay.brevo.com"),
+        port=env.int("EMAIL_PORT", default=587),
+        username=env.str("EMAIL_HOST_USER", default=""),
+        password=env.str("EMAIL_HOST_PASSWORD", default=""),
+        use_tls=env.bool("EMAIL_USE_TLS", default=True),
+        use_ssl=env.bool("EMAIL_USE_SSL", default=False),
+        timeout=env.int("EMAIL_TIMEOUT", default=15),
+    )
 }
 DEFAULT_FROM_EMAIL: str = env.str("DEFAULT_FROM_EMAIL", default="noreply@example.com")
 

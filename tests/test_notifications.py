@@ -344,3 +344,48 @@ def test_dry_run_command_inbox_mark_read_and_cross_user_isolation() -> None:
     mark_all = client_a.post("/notifications/mark-all-read/")
     assert mark_all.status_code == 302
     assert Notification.objects.filter(user=user_a, read_at__isnull=True).count() == 0
+
+
+def test_django_mailer_builds_console_and_brevo_smtp_backends() -> None:
+    """MAILERS['default'] accepts console offline and Brevo SMTP options cleanly."""
+    from django.core import mail
+
+    from config.settings.base import _build_default_mailer
+
+    console_cfg = _build_default_mailer(
+        backend="django.core.mail.backends.console.EmailBackend",
+        host="smtp-relay.brevo.com",
+        port=587,
+        username="",
+        password="",
+        use_tls=True,
+        use_ssl=False,
+        timeout=15,
+    )
+    assert console_cfg == {"BACKEND": "django.core.mail.backends.console.EmailBackend"}
+
+    smtp_cfg = _build_default_mailer(
+        backend="django.core.mail.backends.smtp.EmailBackend",
+        host="smtp-relay.brevo.com",
+        port=587,
+        username="relay-login@smtp-brevo.com",
+        password="test-smtp-placeholder",
+        use_tls=True,
+        use_ssl=False,
+        timeout=15,
+    )
+    assert smtp_cfg["BACKEND"] == "django.core.mail.backends.smtp.EmailBackend"
+    assert smtp_cfg["OPTIONS"]["host"] == "smtp-relay.brevo.com"
+    assert smtp_cfg["OPTIONS"]["port"] == 587
+    assert smtp_cfg["OPTIONS"]["use_tls"] is True
+
+    with override_settings(MAILERS={"default": console_cfg}):
+        console_conn = mail.mailers["default"]
+        assert console_conn.__class__.__name__ == "EmailBackend"
+
+    with override_settings(MAILERS={"default": smtp_cfg}):
+        smtp_conn = mail.mailers["default"]
+        assert smtp_conn.host == "smtp-relay.brevo.com"
+        assert smtp_conn.port == 587
+        assert smtp_conn.username == "relay-login@smtp-brevo.com"
+        assert smtp_conn.use_tls is True
