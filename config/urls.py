@@ -1,7 +1,7 @@
 """Root URL configuration for UnRegret."""
 
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 from config.views import (
     favicon_view,
@@ -9,6 +9,7 @@ from config.views import (
     home_view,
     skin_allocation_view,
     skin_checkin_view,
+    skin_dashboard_view,
     skin_detail_view,
     skin_ledger_view,
     skin_onboarding_view,
@@ -20,8 +21,11 @@ from config.views import (
 
 urlpatterns = [
     path("", home_view, name="home"),
+    path("", include("accounts.urls")),
+    path("accounts/", include("allauth.urls")),
     path("health/", health_view, name="health"),
     path("favicon.ico", favicon_view, name="favicon"),
+    path("skin/dashboard/", skin_dashboard_view, name="skin_dashboard"),
     path("skin/onboarding/", skin_onboarding_view, name="skin_onboarding"),
     path("skin/ledger/", skin_ledger_view, name="skin_ledger"),
     path("skin/ledger/<slug:slug>/", skin_detail_view, name="skin_detail"),

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load socialaccount %}
+
+{% block title %}Sign in — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Sign in to {{ app_name }}</h1>
+      <p class="page-subtitle">Your promises, check-ins, and renewal decisions stay private to your account.</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'home' %}">Back home</a>
+  </div>
+
+  {% if deleted %}
+    <div class="card card-green" role="status" style="margin-block-end: 1rem;">
+      <p style="margin: 0;"><strong>Your account and all data were permanently deleted.</strong> Thank you for trying {{ app_name }}.</p>
+    </div>
+  {% elif logged_out %}
+    <div class="status-banner" role="status" style="margin-block-end: 1rem;">
+      You have been signed out cleanly.
+    </div>
+  {% endif %}
+
+  <div class="grid-2">
+    <section class="card card-teal" aria-labelledby="google-signin-heading">
+      <h2 id="google-signin-heading">Google Sign-In</h2>
+      <p class="hint">
+        Sign in with basic profile info only (<code>openid</code>, <code>email</code>, <code>profile</code>). We never request Gmail access during sign-in.
+      </p>
+      {% if GOOGLE_OAUTH_CONFIGURED %}
+        <form method="post" action="{% provider_login_url 'google' %}">
+          {% csrf_token %}
+          <button class="btn btn-primary" type="submit">Continue with Google</button>
+        </form>
+      {% else %}
+        <div class="card card-soft">
+          <p class="hint" style="margin-block-end: 0;">
+            Google OAuth credentials (<code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code>) are not set in <code>.env</code> yet.
+          </p>
+        </div>
+      {% endif %}
+    </section>
+
+    {% if DEBUG and dev_form %}
+      <section class="card card-soft" aria-labelledby="dev-login-heading">
+        <div class="meta-row">
+          <h2 id="dev-login-heading">Local dev sign-in (DEBUG only)</h2>
+          <span class="badge badge-okay">Dev only</span>
+        </div>
+        <p class="hint">Available only when <code>DEBUG=True</code> so you can test every feature before setting up Google Cloud OAuth.</p>
+        <form method="post" action="{% url 'accounts:dev_login' %}">
+          {% csrf_token %}
+          <div class="field">
+            <label for="{{ dev_form.email.id_for_label }}">{{ dev_form.email.label }}</label>
+            <input class="input" id="{{ dev_form.email.id_for_label }}" name="{{ dev_form.email.html_name }}" type="email" autocomplete="email" required value="{{ dev_form.email.value|default:'aarav@example.com' }}">
+            {% if dev_form.email.errors %}
+              <p class="hint" style="color: var(--color-coral-ink);">{{ dev_form.email.errors|join:", " }}</p>
+            {% endif %}
+          </div>
+          <button class="btn btn-secondary" type="submit">Continue with dev account</button>
+        </form>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

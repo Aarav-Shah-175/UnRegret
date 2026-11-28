@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Setup Step {{ step }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Let's set up your companion</h1>
+      <p class="page-subtitle">One short question at a time. Skip anything for now.</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'home' %}">Back to dashboard</a>
+  </div>
+
+  <section class="card" data-wired-onboarding aria-label="Onboarding setup">
+    <div class="meta-row">
+      {% include "partials/illustration_onboarding.html" %}
+      <div class="stack">
+        <span class="badge badge-okay">Step {{ step }} of 4</span>
+        <progress value="{{ step }}" max="4" aria-label="Onboarding progress"></progress>
+      </div>
+    </div>
+
+    <form method="post" action="{% url 'accounts:onboarding' %}?step={{ step }}" class="stack" style="margin-block-start: 1rem;">
+      {% csrf_token %}
+      <input type="hidden" name="step" value="{{ step }}">
+
+      <h2>{{ step_meta.title }}</h2>
+      <p class="hint">{{ step_meta.reason }}</p>
+
+      {% if form.non_field_errors %}
+        <div class="card card-coral" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      {% if step == 1 %}
+        <fieldset>
+          <legend>{{ form.role.label }}</legend>
+          <div class="choice-tile-list">
+            {% for choice in form.role %}
+              <label class="choice-tile">
+                {{ choice.tag }}
+                <span><strong>{{ choice.choice_label }}</strong></span>
+              </label>
+            {% endfor %}
+          </div>
+          {% if form.role.errors %}<p class="hint" style="color: var(--color-coral-ink);">{{ form.role.errors|join:", " }}</p>{% endif %}
+        </fieldset>
+
+      {% elif step == 2 %}
+        <div class="field-row">
+          <div class="field">
+            <label for="{{ form.monthly_budget.id_for_label }}">{{ form.monthly_budget.label }}</label>
+            <input class="input" id="{{ form.monthly_budget.id_for_label }}" name="{{ form.monthly_budget.html_name }}" type="number" step="0.01" min="0" value="{{ form.monthly_budget.value|default:'' }}" aria-describedby="budget-chip-hint">
+            <span id="budget-chip-hint" class="hint">Tap a suggestion chip or leave blank for now.</span>
+            {% if form.monthly_budget.errors %}<p class="hint" style="color: var(--color-coral-ink);">{{ form.monthly_budget.errors|join:", " }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="{{ form.currency.id_for_label }}">{{ form.currency.label }}</label>
+            <select id="{{ form.currency.id_for_label }}" name="{{ form.currency.html_name }}">
+              {% for val, label in form.fields.currency.choices %}
+                <option value="{{ val }}" {% if form.currency.value == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="chip-group" role="group" aria-label="Quick budget suggestions">
+          {% for chip in budget_chips %}
+            <button type="button" class="chip-toggle" data-budget-chip="{{ chip.value }}" aria-pressed="false">{{ chip.label }}</button>
+          {% endfor %}
+        </div>
+
+      {% elif step == 3 %}
+        <fieldset>
+          <legend>{{ form.purposes.label }}</legend>
+          <div class="choice-tile-list">
+            {% for choice in form.purposes %}
+              <label class="choice-tile">
+                {{ choice.tag }}
+                <span>{{ choice.choice_label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+      {% else %}
+        <div class="field-row">
+          <div class="field">
+            <label for="{{ form.check_in_frequency.id_for_label }}">{{ form.check_in_frequency.label }}</label>
+            <select id="{{ form.check_in_frequency.id_for_label }}" name="{{ form.check_in_frequency.html_name }}">
+              {% for val, label in form.fields.check_in_frequency.choices %}
+                <option value="{{ val }}" {% if form.check_in_frequency.value == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="{{ form.custom_check_in_days.id_for_label }}">{{ form.custom_check_in_days.label }}</label>
+            <input class="input" id="{{ form.custom_check_in_days.id_for_label }}" name="{{ form.custom_check_in_days.html_name }}" type="number" min="1" max="30" value="{{ form.custom_check_in_days.value|default:'' }}" aria-describedby="custom-days-hint">
+            <span id="custom-days-hint" class="hint">Only needed if you pick Custom above.</span>
+            {% if form.custom_check_in_days.errors %}<p class="hint" style="color: var(--color-coral-ink);">{{ form.custom_check_in_days.errors|join:", " }}</p>{% endif %}
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="{{ form.quiet_hours_start.id_for_label }}">{{ form.quiet_hours_start.label }}</label>
+            <input class="input" id="{{ form.quiet_hours_start.id_for_label }}" name="{{ form.quiet_hours_start.html_name }}" type="time" value="{{ form.quiet_hours_start.value|time:'H:i'|default:form.quiet_hours_start.value|default:'22:00' }}">
+          </div>
+          <div class="field">
+            <label for="{{ form.quiet_hours_end.id_for_label }}">{{ form.quiet_hours_end.label }}</label>
+            <input class="input" id="{{ form.quiet_hours_end.id_for_label }}" name="{{ form.quiet_hours_end.html_name }}" type="time" value="{{ form.quiet_hours_end.value|time:'H:i'|default:form.quiet_hours_end.value|default:'08:00' }}">
+          </div>
+        </div>
+
+        <fieldset>
+          <legend>Age confirmation</legend>
+          <label class="choice-tile" for="{{ form.age_confirmed.id_for_label }}">
+            <input id="{{ form.age_confirmed.id_for_label }}" name="{{ form.age_confirmed.html_name }}" type="checkbox" {% if form.age_confirmed.value %}checked{% endif %}>
+            <span><strong>{{ form.age_confirmed.label }}.</strong> (Under 18 uses manual-entry mode only, with Gmail disabled.)</span>
+          </label>
+        </fieldset>
+      {% endif %}
+
+      <div class="btn-row">
+        {% if step > 1 %}
+          <a class="btn btn-secondary" href="{% url 'accounts:onboarding' %}?step={{ step|add:'-1' }}">Back</a>
+        {% endif %}
+        <button type="submit" name="action" value="next" class="btn btn-primary">
+          {% if step == 4 %}Save and finish{% else %}Save &amp; continue{% endif %}
+        </button>
+        <button type="submit" name="action" value="skip" class="btn btn-ghost">
+          {% if step == 2 %}I'll set it later{% else %}Not now{% endif %}
+        </button>
+      </div>
+    </form>
+  </section>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Keep what you actually use. Let go of the rest.</h1>
+      <p class="page-subtitle">
+        {{ app_name }} helps you compare what you promised yourself against what really happened — with gentle alerts before cancel deadlines close.
+      </p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in to start</a>
+  </div>
+
+  <div class="grid-2">
+    <section class="card card-teal" aria-labelledby="welcome-auth-heading">
+      <div class="meta-row">
+        <div>
+          <h2 id="welcome-auth-heading">Your private workspace</h2>
+          <p class="hint">No bank connections, no ads, and you can delete every record at any time.</p>
+        </div>
+        {% include "partials/illustration_onboarding.html" %}
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in</a>
+        <a class="btn btn-secondary" href="{% url 'skin_dashboard' %}">Explore sample demo</a>
+      </div>
+    </section>
+
+    <section class="card card-soft" aria-labelledby="welcome-promise-heading">
+      <h2 id="welcome-promise-heading">Built like a calm older sibling</h2>
+      <ul class="plain-list">
+        <li>Track promises vs. actual usage without spreadsheet clutter.</li>
+        <li>Get nudged 30, 14, 7, and 1 day before a cancel window closes.</li>
+        <li>Works completely offline from Gmail and AI when turned off.</li>
+      </ul>
+    </section>
+  </div>
+{% endblock %}

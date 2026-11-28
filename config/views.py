@@ -5,6 +5,8 @@ from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from accounts.forms import DevLoginForm
+from accounts.services import format_money, get_or_create_profile
 from config.skin_data import (
     SAMPLE_MEMORY_NOTES,
     SAMPLE_USER,
@@ -18,6 +20,41 @@ from config.skin_data import (
 
 
 def home_view(request: HttpRequest) -> HttpResponse:
+    """Render the signed-in dashboard or welcome landing screen for visitors."""
+    if not request.user.is_authenticated:
+        return render(
+            request,
+            "accounts/welcome.html",
+            {
+                "app_name": settings.APP_NAME,
+                "active_nav": "dashboard",
+                "dev_form": DevLoginForm() if settings.DEBUG else None,
+            },
+        )
+
+    profile = get_or_create_profile(request.user)
+    purposes = set(profile.purposes or [])
+    budget_label = (
+        format_money(profile.monthly_budget, profile.currency, profile.locale)
+        if profile.monthly_budget is not None
+        else "Not set yet"
+    )
+    return render(
+        request,
+        "accounts/dashboard.html",
+        {
+            "app_name": settings.APP_NAME,
+            "active_nav": "dashboard",
+            "profile": profile,
+            "budget_label": budget_label,
+            "show_track": not purposes or "track" in purposes,
+            "show_worth": not purposes or "worth" in purposes,
+            "show_advice": not purposes or "advice" in purposes,
+        },
+    )
+
+
+def skin_dashboard_view(request: HttpRequest) -> HttpResponse:
     """Render the Phase 1 Dashboard screen with sample data."""
     commitments = get_commitments()
     urgent_items = [c for c in commitments if (c["days_to_deadline"] or 99) <= 7]

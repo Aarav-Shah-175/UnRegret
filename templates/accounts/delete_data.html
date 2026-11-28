@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Delete my data — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Delete my data</h1>
+      <p class="page-subtitle">This permanently erases your account and everything saved under it.</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'accounts:settings' %}">Cancel &amp; go back</a>
+  </div>
+
+  <section class="card card-coral" aria-labelledby="confirm-delete-heading">
+    <h2 id="confirm-delete-heading">Before you continue</h2>
+    <p>Deleting your data removes:</p>
+    <ul>
+      <li>Your profile, budget target, and preference weights</li>
+      <li>All commitments, promises, usage check-ins, and monthly reviews</li>
+      <li>All memory notes, buddy notes, notifications, and any Gmail connection</li>
+      <li>Your user sign-in record</li>
+    </ul>
+
+    <form method="post" action="{% url 'accounts:delete_data' %}" class="stack">
+      {% csrf_token %}
+      <div class="field">
+        <label for="{{ form.confirmation.id_for_label }}">{{ form.confirmation.label }}</label>
+        <input class="input" id="{{ form.confirmation.id_for_label }}" name="{{ form.confirmation.html_name }}" type="text" required autocomplete="off" spellcheck="false" placeholder="DELETE">
+        {% if form.confirmation.errors %}
+          <p class="hint" style="color: var(--color-coral-ink);">{{ form.confirmation.errors|join:", " }}</p>
+        {% endif %}
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-danger" type="submit">
+          {% include "partials/icon.html" with name="trash" size=16 %}
+          <span>Permanently delete everything</span>
+        </button>
+        <a class="btn btn-secondary" href="{% url 'accounts:settings' %}">Keep my account</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

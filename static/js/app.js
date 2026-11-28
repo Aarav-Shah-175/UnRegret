@@ -50,7 +50,9 @@
       const chipBtn = event.target.closest("[data-budget-chip]");
 
       if (chipBtn) {
-        const input = wizard.querySelector("#onboarding-budget");
+        const input =
+          wizard.querySelector("#onboarding-budget") ||
+          wizard.querySelector("#id_monthly_budget");
         if (input) {
           input.value = chipBtn.dataset.budgetChip;
           chipBtn.closest(".chip-group")
@@ -217,8 +219,27 @@
     });
   }
 
+  /* 6. Wired onboarding budget chips (single-screen POST form) */
+  function initWiredOnboardingChips() {
+    const form = document.querySelector("[data-wired-onboarding]");
+    if (!form) return;
+
+    form.addEventListener("click", (event) => {
+      const chipBtn = event.target.closest("[data-budget-chip]");
+      if (!chipBtn) return;
+      const input = form.querySelector("#id_monthly_budget");
+      if (input) {
+        input.value = chipBtn.dataset.budgetChip;
+        chipBtn.closest(".chip-group")
+          ?.querySelectorAll("[data-budget-chip]")
+          .forEach((b) => b.setAttribute("aria-pressed", String(b === chipBtn)));
+      }
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initOnboardingWizard();
+    initWiredOnboardingChips();
     initSteppers();
     initDetailInteractions();
     initAllocationCalculator();

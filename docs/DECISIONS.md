@@ -34,3 +34,14 @@
 - **Context:** No external CDNs and strict CSP (no inline scripts) are required.
 - **Decision:** Vendor `DM Sans` (`@fontsource/dm-sans@5.3.0`), `htmx.org@2.0.11`, `chart.js@4.6.1`, and `lucide-static@1.73.0` SVG paths directly into `static/` and `templates/partials/icon.html`. Pass dynamic chart payloads via Django's `json_script` and run all UI behavior from deferred external scripts (`app.js`, `charts.js`).
 - **Why:** Eliminates third-party CDN dependencies, satisfies strict CSP, and prevents layout/FOUT issues offline.
+
+
+## ADR-008: `django-allauth` 65.x Basic Scopes & Dual Guard on Dev Login
+- **Context:** Google Sign-In needs `openid`, `email`, and `profile` only (separate from optional Phase 6 `gmail.readonly`), while local development must stay unblocked before OAuth keys exist.
+- **Decision:** Configure `django-allauth[socialaccount]==65.22.1` using modern 65.x `ACCOUNT_LOGIN_METHODS`/`ACCOUNT_SIGNUP_FIELDS` settings, populate Google `APP` credentials only when both env vars are present, and guard `/accounts/dev-login/` both at URL registration and inside `dev_login_view` with `settings.DEBUG`.
+- **Why:** Prevents accidental exposure of passwordless dev login even if settings are dynamically overridden, and guarantees Gmail permissions are never requested at sign-in.
+
+## ADR-009: Deterministic INR/Western Currency Formatting in Python
+- **Context:** OS-level `locale.setlocale` varies across Windows and Linux containers and is not thread-safe.
+- **Decision:** Implement deterministic Indian lakh/crore (`₹1,23,456`) and standard comma grouping in `accounts.services.format_money`.
+- **Why:** Produces consistent INR and multi-currency display across local dev, CI, and production servers.
