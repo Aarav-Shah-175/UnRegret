@@ -1,0 +1,39 @@
+<section id="detail-history-card" class="card" aria-labelledby="details-heading" {% if hx_oob %}hx-swap-oob="outerHTML"{% endif %}>
+  <div class="meta-row">
+    <h2 id="details-heading">Dates &amp; usage history</h2>
+    <a class="btn btn-ghost btn-sm" href="{% url 'ledger:promise' commitment.pk %}">
+      {% if summary.promised_uses %}Change goal ({{ summary.promised_uses }}/mo){% else %}Set monthly goal{% endif %}
+    </a>
+  </div>
+
+  <ul class="plain-list">
+    <li class="meta-row">
+      <span>Next payment date</span>
+      <strong>{% if commitment.next_due %}{{ commitment.next_due|date:"M d, Y" }}{% else %}Not set{% endif %}</strong>
+    </li>
+    <li class="meta-row">
+      <span>Cancel / return deadline</span>
+      <strong>{% if commitment.cancel_deadline %}{{ commitment.cancel_deadline|date:"M d, Y" }} ({{ summary.cancel_deadline_label }}){% else %}Not set{% endif %}</strong>
+    </li>
+    <li class="meta-row">
+      <span>Cost per logged use</span>
+      <strong>{{ summary.cost_per_use_formatted }}</strong>
+    </li>
+  </ul>
+
+  {% if recent_events %}
+    <h3 style="margin-block-start: 1rem;">Recent check-ins</h3>
+    <ul class="plain-list">
+      {% for ev in recent_events %}
+        <li class="meta-row">
+          <span>{{ ev.date|date:"M d, Y" }}</span>
+          <span class="badge badge-good">+{{ ev.count }} use{% if ev.count != 1 %}s{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint" style="margin-block-start: 0.75rem; margin-block-end: 0;">
+      No uses logged yet. Tap <strong>Yes (+1)</strong> above whenever you use {{ commitment.merchant }}.
+    </p>
+  {% endif %}
+</section>

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Monthly goal for {{ commitment.merchant }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'ledger:detail' commitment.pk %}">
+        {% include "partials/icon.html" with name="chevron-left" size=16 %}
+        <span>Skip back to {{ commitment.merchant }}</span>
+      </a>
+      <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">
+        How many days do you plan to use {{ commitment.merchant }} in a month?
+      </h1>
+      <p class="page-subtitle">
+        I ask so we can gently compare your plan against reality later — never to guilt you.
+      </p>
+    </div>
+  </div>
+
+  <section class="card card-teal" aria-labelledby="page-title">
+    <form method="post" action="{% url 'ledger:promise' commitment.pk %}" data-promise-form>
+      {% csrf_token %}
+
+      {% if form.errors %}
+        <div class="card card-coral" role="alert" style="margin-block-end: 1rem;">
+          {{ form.promised_uses_per_month.errors|join:", " }}
+        </div>
+      {% endif %}
+
+      <div class="field">
+        <span class="hint">Quick picks (days per month)</span>
+        <div class="chip-group" role="group" aria-label="Preset days per month">
+          {% for val in quick_chips %}
+            <button
+              type="button"
+              class="chip chip-toggle"
+              data-promise-chip="{{ val }}"
+              aria-pressed="{% if form.promised_uses_per_month.value|stringformat:'s' == val|stringformat:'s' %}true{% else %}false{% endif %}"
+            >
+              {{ val }} days
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="{{ form.promised_uses_per_month.id_for_label }}">{{ form.promised_uses_per_month.label }}</label>
+        <span id="promise-hint" class="hint">{{ form.promised_uses_per_month.help_text }}</span>
+        <div class="stepper" data-input-stepper data-target="#{{ form.promised_uses_per_month.id_for_label }}" data-min="1" data-max="31">
+          <button type="button" class="stepper-btn" data-input-delta="-1" aria-label="Decrease planned days">
+            {% include "partials/icon.html" with name="minus" size=18 %}
+          </button>
+          <input
+            class="input input-compact"
+            id="{{ form.promised_uses_per_month.id_for_label }}"
+            name="{{ form.promised_uses_per_month.html_name }}"
+            type="number"
+            min="1"
+            max="31"
+            inputmode="numeric"
+            placeholder="12"
+            aria-describedby="promise-hint"
+            value="{{ form.promised_uses_per_month.value|default:'' }}"
+          >
+          <button type="button" class="stepper-btn" data-input-delta="1" aria-label="Increase planned days">
+            {% include "partials/icon.html" with name="plus" size=18 %}
+          </button>
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-block-start: 1.25rem;">
+        <button class="btn btn-primary" type="submit" name="action" value="save">
+          {% include "partials/icon.html" with name="check" size=18 %}
+          <span>Save monthly plan</span>
+        </button>
+        <button class="btn btn-secondary" type="submit" name="action" value="not_sure">
+          <span>Not sure yet</span>
+        </button>
+      </div>
+    </form>
+  </section>
+{% endblock %}

@@ -22,6 +22,7 @@ from config.views import (
 urlpatterns = [
     path("", home_view, name="home"),
     path("", include("accounts.urls")),
+    path("ledger/", include("ledger.urls")),
     path("accounts/", include("allauth.urls")),
     path("health/", health_view, name="health"),
     path("favicon.ico", favicon_view, name="favicon"),

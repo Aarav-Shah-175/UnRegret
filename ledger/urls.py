@@ -1,6 +1,25 @@
-"""URL routes for ledger."""
+"""URL routes for the Regret Ledger."""
 
-from django.urls import URLPattern
+from django.urls import URLPattern, path
+
+from ledger.views import (
+    commitment_add_view,
+    commitment_checkin_view,
+    commitment_close_view,
+    commitment_detail_view,
+    commitment_edit_view,
+    commitment_list_view,
+    commitment_promise_view,
+)
 
 app_name = "ledger"
-urlpatterns: list[URLPattern] = []
+
+urlpatterns: list[URLPattern] = [
+    path("", commitment_list_view, name="list"),
+    path("add/", commitment_add_view, name="add"),
+    path("<int:pk>/", commitment_detail_view, name="detail"),
+    path("<int:pk>/edit/", commitment_edit_view, name="edit"),
+    path("<int:pk>/promise/", commitment_promise_view, name="promise"),
+    path("<int:pk>/checkin/", commitment_checkin_view, name="checkin"),
+    path("<int:pk>/close/", commitment_close_view, name="close"),
+]

@@ -7,13 +7,19 @@
     <div>
       <h1 id="page-title" tabindex="-1">Welcome back{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}</h1>
       <p class="page-subtitle">
-        Role: {{ profile.get_role_display }} · Budget: {{ budget_label }} · Check-ins: {{ profile.get_check_in_frequency_display }}
+        Role: {{ profile.get_role_display }} · Budget: {{ budget_label }} · Active items: {{ dashboard.active_count }}
       </p>
     </div>
-    <a class="btn btn-primary" href="{% url 'accounts:settings' %}">
-      {% include "partials/icon.html" with name="settings" size=18 %}
-      <span>Edit preferences</span>
-    </a>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{% url 'ledger:add' %}">
+        {% include "partials/icon.html" with name="plus" size=18 %}
+        <span>Add commitment</span>
+      </a>
+      <a class="btn btn-secondary" href="{% url 'ledger:list' %}">
+        {% include "partials/icon.html" with name="ledger" size=18 %}
+        <span>Open Ledger</span>
+      </a>
+    </div>
   </div>
 
   <div class="stack">
@@ -38,30 +44,83 @@
       </section>
     {% endif %}
 
+    {% if dashboard.checkin_candidate %}
+      <section aria-labelledby="checkin-heading">
+        {% include "ledger/partials/checkin_widget.html" with summary=dashboard.checkin_candidate surface="dashboard" %}
+      </section>
+    {% else %}
+      <section class="card empty-state" aria-labelledby="empty-dash-heading">
+        {% include "partials/illustration_empty.html" %}
+        <h2 id="empty-dash-heading">Start tracking your first commitment</h2>
+        <p>Add one gym membership, software tool, or streaming plan to see upcoming deadlines and honest monthly value.</p>
+        <a class="btn btn-primary" href="{% url 'ledger:add' %}">Add your first commitment</a>
+      </section>
+    {% endif %}
+
+    {% include "ledger/partials/dashboard_alerts_card.html" %}
+
     <div class="grid-2">
       {% if show_track %}
         <section class="card card-teal" aria-labelledby="module-track-heading">
-          <h2 id="module-track-heading">Keep track of money</h2>
-          <p class="hint">Target budget: {{ budget_label }}. Full commitment tracking wires up in Phase 3.</p>
-          <a class="btn btn-secondary btn-sm" href="{% url 'skin_ledger' %}">Preview Regret Ledger skin</a>
+          <div class="meta-row">
+            <h2 id="module-track-heading">Keep track of money</h2>
+            <span class="badge badge-okay">{{ dashboard.monthly_commit_formatted }}/mo</span>
+          </div>
+          <p class="hint">Target budget: {{ budget_label }}. Next 30 days upcoming:</p>
+          {% if dashboard.upcoming_timeline %}
+            <ul class="plain-list">
+              {% for row in dashboard.upcoming_timeline %}
+                <li class="meta-row">
+                  <div>
+                    <strong><a href="{% url 'ledger:detail' row.commitment.pk %}">{{ row.commitment.merchant }}</a></strong>
+                    <div class="hint">{{ row.due_date|date:"M d, Y" }} ({% if row.days_until == 0 %}today{% elif row.days_until == 1 %}1 day{% else %}{{ row.days_until }} days{% endif %})</div>
+                  </div>
+                  <span class="badge {% if row.is_urgent %}badge-regret{% else %}badge-okay{% endif %}">{{ row.amount_formatted }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="hint" style="margin-block-end: 0;">No bills due in the next 30 days yet.</p>
+          {% endif %}
+          {% if dashboard.business_split %}
+            <p class="hint" style="margin-block-start: 0.75rem; margin-block-end: 0;">
+              Personal ({{ dashboard.business_split.personal_count }}): {{ dashboard.business_split.personal_total }}/mo · Business ({{ dashboard.business_split.business_count }}): {{ dashboard.business_split.business_total }}/mo
+            </p>
+          {% endif %}
         </section>
       {% endif %}
 
       {% if show_worth %}
         <section class="card card-green" aria-labelledby="module-worth-heading">
-          <h2 id="module-worth-heading">Check what's worth it</h2>
-          <p class="hint">Your {{ profile.get_role_display }} threshold and promise-vs-actual scoring unlock in Phases 3–4.</p>
-          <a class="btn btn-secondary btn-sm" href="{% url 'skin_allocation' %}">Preview Budget Split skin</a>
+          <div class="meta-row">
+            <h2 id="module-worth-heading">Check what's worth it</h2>
+            <span class="badge {% if dashboard.optimism.is_ready %}badge-good{% else %}badge-okay{% endif %}">
+              {% if dashboard.optimism.is_ready %}
+                {{ dashboard.optimism.multiplier }}x ratio
+              {% else %}
+                {{ dashboard.optimism.status_label }}
+              {% endif %}
+            </span>
+          </div>
+          <p><strong>Optimism multiplier:</strong> {{ dashboard.optimism.status_label }}</p>
+          <p class="hint">{{ dashboard.optimism.summary_text }}</p>
+          <p class="hint" style="margin-block-end: 0;">{{ dashboard.role_config.tone_note }}</p>
         </section>
       {% endif %}
 
       {% if show_advice %}
         <section class="card" aria-labelledby="module-advice-heading">
           <h2 id="module-advice-heading">Calm renewal nudges</h2>
-          <p class="hint">Check-ins set to {{ profile.get_check_in_frequency_display }} (quiet {{ profile.quiet_hours_start|time:"H:i" }}–{{ profile.quiet_hours_end|time:"H:i" }}).</p>
-          <a class="btn btn-secondary btn-sm" href="{% url 'skin_report' %}">Preview Monthly Report skin</a>
+          <p class="hint">
+            Check-ins: {{ profile.get_check_in_frequency_display }} (quiet {{ profile.quiet_hours_start|time:"H:i" }}–{{ profile.quiet_hours_end|time:"H:i" }}). {{ dashboard.ending_soon_count }} item{% if dashboard.ending_soon_count != 1 %}s{% endif %} ending or closing within a week.
+          </p>
+          <a class="btn btn-secondary btn-sm" href="{% url 'accounts:settings' %}">Adjust check-in rhythm</a>
         </section>
       {% endif %}
     </div>
+
+    <p class="hint" style="margin-block-end: 0;">
+      Usage guidance and bill math only — not financial, legal, or tax advice.
+    </p>
   </div>
 {% endblock %}

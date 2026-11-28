@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}{% if mode == "edit" %}Edit {{ commitment.merchant }}{% else %}Add commitment{% endif %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      {% if mode == "edit" and commitment %}
+        <a class="btn btn-ghost btn-sm" href="{% url 'ledger:detail' commitment.pk %}">
+          {% include "partials/icon.html" with name="chevron-left" size=16 %}
+          <span>Back to {{ commitment.merchant }}</span>
+        </a>
+        <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">Edit {{ commitment.merchant }}</h1>
+      {% else %}
+        <a class="btn btn-ghost btn-sm" href="{% url 'ledger:list' %}">
+          {% include "partials/icon.html" with name="chevron-left" size=16 %}
+          <span>Back to Ledger</span>
+        </a>
+        <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">Add a commitment</h1>
+      {% endif %}
+      <p class="page-subtitle">Just the essentials so we can watch renewal dates and help you decide calmly.</p>
+    </div>
+  </div>
+
+  <section class="card" aria-labelledby="page-title">
+    <form method="post" action="" data-validated-form>
+      {% csrf_token %}
+
+      {% if form.errors %}
+        <div class="card card-coral" role="alert" style="margin-block-end: 1rem;">
+          Please check the highlighted fields below.
+        </div>
+      {% endif %}
+
+      <div class="field-row">
+        <div class="field">
+          <label for="{{ form.merchant.id_for_label }}">{{ form.merchant.label }}</label>
+          <span id="hint-merchant" class="hint">{{ form.merchant.help_text }}</span>
+          {{ form.merchant }}
+          {% if form.merchant.errors %}<p class="hint field-error" role="alert">{{ form.merchant.errors|join:", " }}</p>{% endif %}
+        </div>
+
+        <div class="field">
+          <label for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+          <span id="hint-category" class="hint">{{ form.category.help_text }}</span>
+          {{ form.category }}
+          {% if form.category.errors %}<p class="hint field-error" role="alert">{{ form.category.errors|join:", " }}</p>{% endif %}
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="{{ form.amount.id_for_label }}">{{ form.amount.label }}</label>
+          <span id="hint-amount" class="hint">{{ form.amount.help_text }}</span>
+          {{ form.amount }}
+          {% if form.amount.errors %}<p class="hint field-error" role="alert">{{ form.amount.errors|join:", " }}</p>{% endif %}
+        </div>
+
+        <div class="field-row" style="gap: 0.75rem;">
+          <div class="field">
+            <label for="{{ form.currency.id_for_label }}">{{ form.currency.label }}</label>
+            <span class="hint">From profile default.</span>
+            {{ form.currency }}
+            {% if form.currency.errors %}<p class="hint field-error" role="alert">{{ form.currency.errors|join:", " }}</p>{% endif %}
+          </div>
+
+          <div class="field">
+            <label for="{{ form.billing_cycle.id_for_label }}">{{ form.billing_cycle.label }}</label>
+            <span class="hint">How often it charges.</span>
+            {{ form.billing_cycle }}
+            {% if form.billing_cycle.errors %}<p class="hint field-error" role="alert">{{ form.billing_cycle.errors|join:", " }}</p>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="{{ form.next_due.id_for_label }}">{{ form.next_due.label }}</label>
+          <span id="hint-next-due" class="hint">{{ form.next_due.help_text }}</span>
+          {{ form.next_due }}
+          {% if form.next_due.errors %}<p class="hint field-error" role="alert">{{ form.next_due.errors|join:", " }}</p>{% endif %}
+        </div>
+
+        <div class="field">
+          <label for="{{ form.cancel_deadline.id_for_label }}">{{ form.cancel_deadline.label }}</label>
+          <span id="hint-cancel-deadline" class="hint">{{ form.cancel_deadline.help_text }}</span>
+          {{ form.cancel_deadline }}
+          {% if form.cancel_deadline.errors %}<p class="hint field-error" role="alert">{{ form.cancel_deadline.errors|join:", " }}</p>{% endif %}
+        </div>
+      </div>
+
+      {% if form.personal_or_business %}
+        <div class="field">
+          <label for="{{ form.personal_or_business.id_for_label }}">{{ form.personal_or_business.label }}</label>
+          <span id="hint-scope" class="hint">{{ form.personal_or_business.help_text }}</span>
+          {{ form.personal_or_business }}
+          {% if form.personal_or_business.errors %}<p class="hint field-error" role="alert">{{ form.personal_or_business.errors|join:", " }}</p>{% endif %}
+        </div>
+      {% endif %}
+
+      <details class="details-card" {% if mode == "edit" %}open{% endif %} style="margin-block-end: 1.25rem;">
+        <summary>Optional: status &amp; cancellation link</summary>
+        <div class="field-row" style="margin-block-start: 0.75rem;">
+          <div class="field">
+            <label for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>
+            <span class="hint">Active by default.</span>
+            {{ form.status }}
+            {% if form.status.errors %}<p class="hint field-error" role="alert">{{ form.status.errors|join:", " }}</p>{% endif %}
+          </div>
+
+          <div class="field">
+            <label for="{{ form.cancel_url.id_for_label }}">{{ form.cancel_url.label }}</label>
+            <span class="hint">{{ form.cancel_url.help_text }}</span>
+            {{ form.cancel_url }}
+            {% if form.cancel_url.errors %}<p class="hint field-error" role="alert">{{ form.cancel_url.errors|join:", " }}</p>{% endif %}
+          </div>
+        </div>
+      </details>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">
+          {% include "partials/icon.html" with name="check" size=18 %}
+          <span>{% if mode == "edit" %}Save changes{% else %}Save commitment{% endif %}</span>
+        </button>
+        {% if mode == "edit" and commitment %}
+          <a class="btn btn-secondary" href="{% url 'ledger:promise' commitment.pk %}">Change monthly goal</a>
+          <a class="btn btn-ghost" href="{% url 'ledger:detail' commitment.pk %}">Cancel</a>
+        {% else %}
+          <a class="btn btn-ghost" href="{% url 'ledger:list' %}">Cancel</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+{% endblock %}

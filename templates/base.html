@@ -61,7 +61,7 @@
           </a>
         </li>
         <li>
-          <a class="nav-link" href="{% url 'skin_ledger' %}" {% if active_nav == "ledger" %}aria-current="page"{% endif %}>
+          <a class="nav-link" href="{% if request.user.is_authenticated %}{% url 'ledger:list' %}{% else %}{% url 'skin_ledger' %}{% endif %}" {% if active_nav == "ledger" %}aria-current="page"{% endif %}>
             {% include "partials/icon.html" with name="ledger" size=20 %}
             <span>Ledger</span>
           </a>

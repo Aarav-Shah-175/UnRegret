@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}{{ commitment.merchant }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'ledger:list' %}">
+        {% include "partials/icon.html" with name="chevron-left" size=16 %}
+        <span>Back to Ledger</span>
+      </a>
+      <h1 id="page-title" tabindex="-1" style="margin-block-start: 0.5rem;">{{ commitment.merchant }}</h1>
+      <p class="page-subtitle">
+        {{ commitment.category }} · {{ summary.amount_formatted }} / {{ commitment.get_billing_cycle_display|lower }} · Status: {{ commitment.get_status_display }}{% if role_config.separate_personal_business %} · {{ commitment.get_personal_or_business_display }}{% endif %}
+      </p>
+    </div>
+    <div class="btn-row">
+      <span class="badge {% if summary.verdict_tone == 'good' %}badge-good{% elif summary.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
+        {% if summary.verdict_tone == 'good' %}
+          {% include "partials/icon.html" with name="check" size=15 %}
+        {% elif summary.verdict_tone == 'regret' %}
+          {% include "partials/icon.html" with name="alert" size=15 %}
+        {% else %}
+          {% include "partials/icon.html" with name="clock" size=15 %}
+        {% endif %}
+        <span>{{ summary.verdict_label }}</span>
+      </span>
+      <a class="btn btn-secondary btn-sm" href="{% url 'ledger:edit' commitment.pk %}">
+        {% include "partials/icon.html" with name="edit" size=16 %}
+        <span>Edit</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="stack">
+    {% include "ledger/partials/detail_regret_banner.html" %}
+
+    {% if summary.student_plan_hint %}
+      <section class="card card-soft" aria-label="Student budget tip">
+        <p style="margin: 0;"><strong>{{ summary.student_plan_hint }}</strong></p>
+      </section>
+    {% endif %}
+
+    <section aria-labelledby="checkin-heading">
+      {% include "ledger/partials/checkin_widget.html" %}
+    </section>
+
+    {% include "ledger/partials/detail_history_card.html" %}
+
+    <section class="card" aria-labelledby="close-heading">
+      <div class="meta-row">
+        <div>
+          <h2 id="close-heading">Decision &amp; closing</h2>
+          <p class="hint" style="margin-block-end: 0;">
+            You stay in full control — {{ app_name }} never auto-cancels subscriptions.
+          </p>
+        </div>
+        {% if commitment.status == "cancelled" or commitment.status == "renewed" %}
+          <a class="btn btn-secondary" href="{% url 'ledger:edit' commitment.pk %}">Update status in Edit</a>
+        {% else %}
+          <button
+            type="button"
+            class="btn btn-secondary"
+            commandfor="close-commitment-dialog"
+            command="show-modal"
+          >
+            Mark renewed or cancelled
+          </button>
+        {% endif %}
+      </div>
+
+      <dialog id="close-commitment-dialog" class="card dialog-card" aria-labelledby="close-dialog-title">
+        <h2 id="close-dialog-title">Update {{ commitment.merchant }} status?</h2>
+        <p class="hint">
+          If you cancelled with the provider, mark it Cancelled so it drops off your active total and upcoming timeline.
+        </p>
+        <form method="post" action="{% url 'ledger:close' commitment.pk %}" class="btn-row" style="margin-block-start: 1rem;">
+          {% csrf_token %}
+          <button class="btn btn-coral" type="submit" name="status" value="cancelled">Mark Cancelled</button>
+          <button class="btn btn-secondary" type="submit" name="status" value="renewed">Mark Renewed</button>
+          <button
+            type="button"
+            class="btn btn-ghost"
+            commandfor="close-commitment-dialog"
+            command="close"
+          >
+            Keep active
+          </button>
+        </form>
+      </dialog>
+    </section>
+
+    <p class="hint" style="margin-block-end: 0;">
+      Numbers here reflect your recorded usage and bill amounts only — not financial, legal, or tax advice.
+    </p>
+  </div>
+{% endblock %}

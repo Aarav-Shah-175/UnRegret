@@ -1,0 +1,329 @@
+"""Integration, workflow, role-threshold, and cross-user isolation tests for ledger."""
+
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.test import Client, override_settings
+from django.utils import timezone
+
+from accounts.models import UserProfile
+from ledger.models import Commitment, PromisePlan, UsageEvent
+from notifications.models import PromptLog
+
+User = get_user_model()
+
+
+def _dev_login(client: Client, email: str) -> UserProfile:
+    with override_settings(DEBUG=True):
+        resp = client.post("/accounts/dev-login/", {"email": email})
+        assert resp.status_code == 302
+    user = User.objects.get(email=email)
+    user.profile.onboarding_completed = True
+    user.profile.save(update_fields=["onboarding_completed"])
+    return user.profile
+
+
+@pytest.mark.django_db
+def test_ledger_endpoints_require_authentication(client: Client) -> None:
+    """Anonymous visitors are redirected away from real ledger endpoints."""
+    assert client.get("/ledger/").status_code == 302
+    assert client.get("/ledger/add/").status_code == 302
+    assert client.post("/ledger/1/checkin/", {"choice": "yes"}).status_code == 302
+
+
+@pytest.mark.django_db
+def test_add_recurring_prompts_promise_and_supports_not_sure(client: Client) -> None:
+    """Adding a recurring commitment redirects to the monthly promise screen."""
+    _dev_login(client, "runner@example.com")
+    today = timezone.localdate()
+
+    add_resp = client.post(
+        "/ledger/add/",
+        {
+            "merchant": "CityFit Gym",
+            "category": "Fitness",
+            "amount": "1200.00",
+            "currency": "INR",
+            "billing_cycle": "monthly",
+            "next_due": (today + timedelta(days=12)).isoformat(),
+            "cancel_deadline": (today + timedelta(days=5)).isoformat(),
+            "status": "active",
+        },
+    )
+    commitment = Commitment.objects.get(merchant="CityFit Gym")
+    assert add_resp.status_code == 302
+    assert add_resp.url == f"/ledger/{commitment.pk}/promise/"
+
+    skip_resp = client.post(
+        f"/ledger/{commitment.pk}/promise/",
+        {"action": "not_sure"},
+    )
+    assert skip_resp.status_code == 302
+    assert skip_resp.url == f"/ledger/{commitment.pk}/"
+    commitment.refresh_from_db()
+    assert commitment.promise_plan.promised_uses_per_month is None
+    assert "Not sure yet" in client.get(f"/ledger/{commitment.pk}/").content.decode("utf-8")
+
+    save_resp = client.post(
+        f"/ledger/{commitment.pk}/promise/",
+        {"action": "save", "promised_uses_per_month": "12"},
+    )
+    assert save_resp.status_code == 302
+    commitment.promise_plan.refresh_from_db()
+    assert commitment.promise_plan.promised_uses_per_month == 12
+
+
+@pytest.mark.django_db
+def test_add_one_time_purchase_skips_promise_prompt(client: Client) -> None:
+    """One-time purchases go directly to their commitment detail page."""
+    _dev_login(client, "onetime@example.com")
+    resp = client.post(
+        "/ledger/add/",
+        {
+            "merchant": "Ergonomic Chair",
+            "category": "Home Office",
+            "amount": "9500.00",
+            "currency": "INR",
+            "billing_cycle": "one_time",
+            "status": "active",
+        },
+    )
+    commitment = Commitment.objects.get(merchant="Ergonomic Chair")
+    assert resp.status_code == 302
+    assert resp.url == f"/ledger/{commitment.pk}/"
+
+
+@pytest.mark.django_db
+def test_edit_htmx_checkin_and_close_commitment(client: Client) -> None:
+    """Check-ins record real UsageEvents/PromptLogs and closing removes from active total."""
+    profile = _dev_login(client, "checkin@example.com")
+    commitment = Commitment.objects.create(
+        user=profile.user,
+        merchant="StreamBox",
+        category="Streaming",
+        amount=Decimal("600.00"),
+        currency="INR",
+        billing_cycle="monthly",
+    )
+    PromisePlan.objects.create(commitment=commitment, promised_uses_per_month=10)
+
+    edit_resp = client.post(
+        f"/ledger/{commitment.pk}/edit/",
+        {
+            "merchant": "StreamBox Pro",
+            "category": "Streaming",
+            "amount": "800.00",
+            "currency": "INR",
+            "billing_cycle": "monthly",
+            "status": "active",
+        },
+    )
+    assert edit_resp.status_code == 302
+    commitment.refresh_from_db()
+    assert commitment.merchant == "StreamBox Pro"
+    assert commitment.amount == Decimal("800.00")
+
+    htmx_yes = client.post(
+        f"/ledger/{commitment.pk}/checkin/",
+        {"choice": "yes", "surface": "detail"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert htmx_yes.status_code == 200
+    body = htmx_yes.content.decode("utf-8")
+    assert "checkin-card" in body
+    assert "1 / 10 days" in body
+    assert 'id="detail-history-card"' in body
+    assert 'hx-swap-oob="outerHTML"' in body
+    assert UsageEvent.objects.filter(commitment=commitment).count() == 1
+
+    no_resp = client.post(
+        f"/ledger/{commitment.pk}/checkin/",
+        {"choice": "no", "surface": "detail"},
+    )
+    assert no_resp.status_code == 302
+    assert UsageEvent.objects.filter(commitment=commitment).count() == 1
+    assert PromptLog.objects.filter(user=profile.user, skipped=True).count() == 1
+
+    count_resp = client.post(
+        f"/ledger/{commitment.pk}/checkin/",
+        {"choice": "count", "count": "3", "surface": "detail"},
+    )
+    assert count_resp.status_code == 302
+    detail_html = client.get(f"/ledger/{commitment.pk}/").content.decode("utf-8")
+    assert "4 / 10 days" in detail_html
+    assert "40%" in detail_html
+    assert "₹200" in detail_html
+
+    bad_close = client.post(f"/ledger/{commitment.pk}/close/", {"status": "invalid"})
+    assert bad_close.status_code == 400
+
+    ok_close = client.post(f"/ledger/{commitment.pk}/close/", {"status": "cancelled"})
+    assert ok_close.status_code == 302
+    commitment.refresh_from_db()
+    assert commitment.status == Commitment.Status.CANCELLED
+
+
+@pytest.mark.django_db
+def test_upcoming_timeline_regret_alerts_and_minimum_three_rule(client: Client) -> None:
+    """Dashboard enforces 30-day timeline, active regret windows, and min-3 optimism rule."""
+    profile = _dev_login(client, "patterns@example.com")
+    profile.purposes = ["track", "worth", "advice"]
+    profile.save()
+    today = timezone.localdate()
+
+    c1 = Commitment.objects.create(
+        user=profile.user,
+        merchant="NearRenewal",
+        amount=Decimal("500.00"),
+        billing_cycle="monthly",
+        next_due=today + timedelta(days=10),
+        cancel_deadline=today + timedelta(days=5),
+    )
+    PromisePlan.objects.create(commitment=c1, promised_uses_per_month=10)
+    UsageEvent.objects.create(commitment=c1, date=today, count=2)
+
+    c2 = Commitment.objects.create(
+        user=profile.user,
+        merchant="DistantAnnual",
+        amount=Decimal("2400.00"),
+        billing_cycle="yearly",
+        next_due=today + timedelta(days=45),
+        cancel_deadline=today + timedelta(days=40),
+    )
+    PromisePlan.objects.create(commitment=c2, promised_uses_per_month=8)
+    UsageEvent.objects.create(commitment=c2, date=today, count=4)
+
+    dash_two = client.get("/").content.decode("utf-8")
+    assert "NearRenewal" in dash_two
+    assert "5 days left in your cancel window" in dash_two
+    assert "DistantAnnual" not in dash_two
+    assert "Too early to tell" in dash_two
+
+    c3 = Commitment.objects.create(
+        user=profile.user,
+        merchant="NoteApp",
+        amount=Decimal("300.00"),
+        billing_cycle="monthly",
+        next_due=today + timedelta(days=20),
+    )
+    PromisePlan.objects.create(commitment=c3, promised_uses_per_month=10)
+    UsageEvent.objects.create(commitment=c3, date=today, count=9)
+
+    dash_three = client.get("/").content.decode("utf-8")
+    assert "Too early to tell" not in dash_three
+    assert "x ratio" in dash_three
+
+
+@pytest.mark.django_db
+def test_student_and_business_role_ui_differences(client: Client) -> None:
+    """Student role highlights student plans; Business owner splits Personal vs Business."""
+    student_profile = _dev_login(client, "stud@example.com")
+    student_profile.role = UserProfile.Role.STUDENT
+    student_profile.save()
+    stud_item = Commitment.objects.create(
+        user=student_profile.user,
+        merchant="DesignSuite",
+        amount=Decimal("900.00"),
+        billing_cycle="monthly",
+    )
+    PromisePlan.objects.create(commitment=stud_item, promised_uses_per_month=10)
+    UsageEvent.objects.create(commitment=stud_item, date=timezone.localdate(), count=4)
+    # 40% is below student 50% threshold
+    stud_detail = client.get(f"/ledger/{stud_item.pk}/").content.decode("utf-8")
+    assert "Student tip:" in stud_detail
+
+    biz_client = Client()
+    biz_profile = _dev_login(biz_client, "founder@example.com")
+    biz_profile.role = UserProfile.Role.BUSINESS
+    biz_profile.save()
+
+    Commitment.objects.create(
+        user=biz_profile.user,
+        merchant="HomeGym",
+        amount=Decimal("1000.00"),
+        billing_cycle="monthly",
+        personal_or_business=Commitment.ScopeTag.PERSONAL,
+    )
+    Commitment.objects.create(
+        user=biz_profile.user,
+        merchant="CloudHost",
+        amount=Decimal("2000.00"),
+        billing_cycle="monthly",
+        personal_or_business=Commitment.ScopeTag.BUSINESS,
+    )
+    biz_only = biz_client.get("/ledger/?scope=business").content.decode("utf-8")
+    assert "CloudHost" in biz_only
+    assert "HomeGym" not in biz_only
+    assert "not tax" in biz_only.lower()
+
+
+@pytest.mark.django_db
+def test_cross_user_isolation_returns_404_on_all_routes(client: Client) -> None:
+    """User B gets 404 on every single view/action targeting User A's commitments."""
+    owner = _dev_login(client, "owner@example.com")
+    secret_item = Commitment.objects.create(
+        user=owner.user,
+        merchant="PrivateVaultSub",
+        amount=Decimal("4500.00"),
+        billing_cycle="monthly",
+    )
+
+    attacker_client = Client()
+    _dev_login(attacker_client, "other@example.com")
+
+    assert "PrivateVaultSub" not in attacker_client.get("/ledger/").content.decode("utf-8")
+    assert "PrivateVaultSub" not in attacker_client.get("/").content.decode("utf-8")
+    assert attacker_client.get(f"/ledger/{secret_item.pk}/").status_code == 404
+    assert attacker_client.get(f"/ledger/{secret_item.pk}/edit/").status_code == 404
+    assert (
+        attacker_client.post(
+            f"/ledger/{secret_item.pk}/edit/", {"merchant": "Hijacked"}
+        ).status_code
+        == 404
+    )
+    assert attacker_client.get(f"/ledger/{secret_item.pk}/promise/").status_code == 404
+    assert (
+        attacker_client.post(
+            f"/ledger/{secret_item.pk}/promise/", {"action": "not_sure"}
+        ).status_code
+        == 404
+    )
+    assert (
+        attacker_client.post(f"/ledger/{secret_item.pk}/checkin/", {"choice": "yes"}).status_code
+        == 404
+    )
+    assert (
+        attacker_client.post(
+            f"/ledger/{secret_item.pk}/close/", {"status": "cancelled"}
+        ).status_code
+        == 404
+    )
+
+    secret_item.refresh_from_db()
+    assert secret_item.merchant == "PrivateVaultSub"
+    assert secret_item.status == Commitment.Status.ACTIVE
+
+
+@pytest.mark.django_db
+@override_settings(AI_ENABLED=False, GMAIL_ENABLED=False)
+def test_full_ledger_flow_works_with_ai_and_gmail_disabled(client: Client) -> None:
+    """Ledger & dashboard work end-to-end when AI_ENABLED=false and GMAIL_ENABLED=false."""
+    _dev_login(client, "offline@example.com")
+    assert client.get("/ledger/").status_code == 200
+    assert (
+        client.post(
+            "/ledger/add/",
+            {
+                "merchant": "OfflineBooks",
+                "category": "Learning",
+                "amount": "299.00",
+                "currency": "INR",
+                "billing_cycle": "monthly",
+                "status": "active",
+            },
+        ).status_code
+        == 302
+    )
+    assert client.get("/").status_code == 200

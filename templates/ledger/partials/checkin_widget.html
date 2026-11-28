@@ -1,0 +1,89 @@
+<div id="checkin-card" class="card card-teal">
+  <div class="meta-row">
+    <div>
+      <span class="buddy-label">
+        {% include "partials/icon.html" with name="sparkles" size=16 %}
+        <span>Quick check-in</span>
+      </span>
+      <h2 id="checkin-heading">Did you use {{ summary.commitment.merchant }}?</h2>
+    </div>
+    <span class="badge {% if summary.verdict_tone == 'good' %}badge-good{% elif summary.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
+      {% if summary.promised_uses %}
+        {{ summary.actual_uses }} / {{ summary.promised_uses }} days
+      {% else %}
+        {{ summary.actual_uses }} logged
+      {% endif %}
+    </span>
+  </div>
+
+  <p class="hint">
+    {% if summary.commitment.billing_cycle == "one_time" %}
+      Counting total uses for this {{ summary.amount_formatted }} purchase — {{ summary.cost_per_use_formatted }} per use so far.
+    {% else %}
+      Measured over the last 30 days against your monthly plan — currently {{ summary.cost_per_use_formatted }} per use.
+    {% endif %}
+  </p>
+
+  <div class="meter-block" aria-label="Promise versus actual usage">
+    <div class="meter-meta">
+      {% if summary.promised_uses %}
+        <span>Planned: {{ summary.promised_uses }} days/month · Actual: {{ summary.actual_uses }}</span>
+        <span><strong>{{ summary.utilization_pct }}%</strong></span>
+      {% else %}
+        <span>Actual uses: {{ summary.actual_uses }} · Monthly goal: Not sure yet</span>
+        <span><a href="{% url 'ledger:promise' summary.commitment.pk %}">Set goal</a></span>
+      {% endif %}
+    </div>
+    {% if summary.promised_uses %}
+      <div class="progress-track">
+        <div class="progress-fill {% if summary.verdict_tone == 'good' %}progress-fill-good{% elif summary.verdict_tone == 'regret' %}progress-fill-warn{% endif %}" style="inline-size: {{ summary.bar_pct }}%;"></div>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if feedback_message %}
+    <p class="status-banner" role="status" aria-live="polite" style="margin-block-end: 0.75rem;">{{ feedback_message }}</p>
+  {% endif %}
+
+  <form
+    method="post"
+    action="{% url 'ledger:checkin' summary.commitment.pk %}"
+    hx-post="{% url 'ledger:checkin' summary.commitment.pk %}"
+    hx-target="#checkin-card"
+    hx-swap="outerHTML"
+    class="stack"
+    style="gap: 0.75rem;"
+  >
+    {% csrf_token %}
+    <input type="hidden" name="surface" value="{{ surface|default:'detail' }}">
+
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit" name="choice" value="yes">
+        {% include "partials/icon.html" with name="check" size=18 %}
+        <span>Yes (+1)</span>
+      </button>
+      <button class="btn btn-secondary" type="submit" name="choice" value="no">
+        {% include "partials/icon.html" with name="x" size=18 %}
+        <span>No</span>
+      </button>
+      {% if surface == "dashboard" %}
+        <a class="btn btn-ghost" href="{% url 'ledger:detail' summary.commitment.pk %}">Open item</a>
+      {% endif %}
+    </div>
+
+    <div class="btn-row" style="align-items: center;">
+      <label for="checkin-count-{{ summary.commitment.pk }}" class="hint" style="margin: 0; font-weight: 700;">How many times?</label>
+      <input
+        class="input input-compact"
+        id="checkin-count-{{ summary.commitment.pk }}"
+        name="count"
+        type="number"
+        min="1"
+        max="60"
+        value="2"
+        inputmode="numeric"
+      >
+      <button class="btn btn-secondary btn-sm" type="submit" name="choice" value="count">Log count</button>
+    </div>
+  </form>
+</div>

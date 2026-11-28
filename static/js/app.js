@@ -237,6 +237,92 @@
     });
   }
 
+  /* 7. Promise monthly-goal quick chips & numeric stepper */
+  function initPromiseGoalControls() {
+    const form = document.querySelector("[data-promise-form]");
+    if (!form) return;
+
+    const input = form.querySelector("#id_promised_uses_per_month");
+    const chips = Array.from(form.querySelectorAll("[data-promise-chip]"));
+
+    function syncChips(valueStr) {
+      chips.forEach((chip) => {
+        chip.setAttribute(
+          "aria-pressed",
+          String(chip.dataset.promiseChip === String(valueStr))
+        );
+      });
+    }
+
+    form.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-promise-chip]");
+      if (chip && input) {
+        input.value = chip.dataset.promiseChip || "";
+        syncChips(input.value);
+        return;
+      }
+
+      const deltaBtn = event.target.closest("[data-input-delta]");
+      if (deltaBtn && input) {
+        const min = Number(input.min || 1);
+        const max = Number(input.max || 31);
+        const current = Number(input.value || 10);
+        const delta = Number(deltaBtn.dataset.inputDelta || 0);
+        const nextVal = Math.max(min, Math.min(max, current + delta));
+        input.value = String(nextVal);
+        syncChips(input.value);
+      }
+    });
+
+    input?.addEventListener("input", () => syncChips(input.value));
+  }
+
+  /* 8. Progressive fallback for declarative commandfor/command <dialog> buttons */
+  function initDialogFallback() {
+    if ("command" in HTMLButtonElement.prototype) return;
+
+    document.addEventListener("click", (event) => {
+      const trigger = event.target.closest("button[commandfor][command]");
+      if (!trigger) return;
+      const targetId = trigger.getAttribute("commandfor");
+      const command = trigger.getAttribute("command");
+      const dialog = targetId ? document.getElementById(targetId) : null;
+      if (!dialog || typeof dialog.showModal !== "function") return;
+
+      if (command === "show-modal" && !dialog.open) {
+        dialog.showModal();
+      } else if (command === "close" && dialog.open) {
+        dialog.close();
+      }
+    });
+  }
+
+  /* 9. Accessible post-interaction aria-invalid synchronization */
+  function initAccessibleValidation() {
+    document.querySelectorAll("[data-validated-form]").forEach((form) => {
+      form.addEventListener(
+        "invalid",
+        (event) => {
+          const target = event.target;
+          if (target instanceof HTMLElement) {
+            target.setAttribute("aria-invalid", "true");
+          }
+        },
+        true
+      );
+      form.addEventListener("input", (event) => {
+        const target = event.target;
+        if (
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLSelectElement ||
+          target instanceof HTMLTextAreaElement
+        ) {
+          target.setAttribute("aria-invalid", String(!target.validity.valid));
+        }
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initOnboardingWizard();
     initWiredOnboardingChips();
@@ -244,5 +330,8 @@
     initDetailInteractions();
     initAllocationCalculator();
     initMiscActions();
+    initPromiseGoalControls();
+    initDialogFallback();
+    initAccessibleValidation();
   });
 })();
