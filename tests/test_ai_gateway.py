@@ -66,6 +66,8 @@ def test_redact_pii_strips_sensitive_details_but_keeps_bill_data() -> None:
 
     assert "aarav.shah@example.com" not in redacted
     assert "9876543210" not in redacted
+    assert "+[ACCOUNT_REDACTED]" not in redacted
+    assert "[PHONE_REDACTED]" in redacted
     assert "aarav@okicici" not in redacted
     assert "4111" not in redacted
     assert "42 MG Road" not in redacted
