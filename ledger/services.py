@@ -13,21 +13,31 @@ from django.db.models import QuerySet, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from accounts.models import UserProfile
+from accounts.models import PreferenceWeight, UserProfile
 from accounts.services import format_money, get_or_create_profile
 from engine import (
+    AllocationInput,
+    AllocationResult,
+    BuddyNote,
     OptimismResult,
     RegretWindowAlert,
+    RenewalRecommendation,
     RoleConfig,
+    WorthResult,
+    build_template_buddy_note,
+    compute_budget_allocation,
     compute_cost_per_use,
     compute_optimism_multiplier,
     compute_utilization,
+    compute_worth_score,
     evaluate_regret_window,
     get_role_config,
     normalize_monthly_cost,
+    recommend_renewal_action,
 )
 from ledger.models import Commitment, PromisePlan, UsageEvent
 from notifications.models import PromptLog
+from reports.models import MonthlyReview
 
 
 @dataclass(frozen=True)
@@ -49,6 +59,12 @@ class CommitmentSummary:
     is_below_threshold: bool
     verdict_tone: str
     verdict_label: str
+    worth: WorthResult
+    recommendation: RenewalRecommendation
+    money_impact_formatted: str
+    preference_weight: int
+    user_rating: int | None
+    buddy_note: BuddyNote
     student_plan_hint: str | None
     cancel_deadline_label: str
 
@@ -300,7 +316,7 @@ def summarize_commitments(
     profile: UserProfile,
     today: date | None = None,
 ) -> list[CommitmentSummary]:
-    """Build engine-backed worthiness summaries for an iterable of commitments."""
+    """Build engine-backed worthiness, preference, and recommendation summaries."""
     items = list(commitments)
     if not items:
         return []
@@ -308,6 +324,44 @@ def summarize_commitments(
     ref_day = today or timezone.localdate()
     role_config = get_role_config(profile.role)
     uses_map = get_actual_uses_by_commitment(items, today=ref_day)
+
+    item_ids = [c.pk for c in items]
+    pref_rows = PreferenceWeight.objects.filter(user=profile.user)
+    item_weights: dict[int, int] = {}
+    cat_weights: dict[str, int] = {}
+    for pref in pref_rows:
+        if pref.commitment_id is not None:
+            item_weights[pref.commitment_id] = pref.weight
+        elif pref.category:
+            cat_weights[pref.category.strip().lower()] = pref.weight
+
+    ratings_map: dict[int, int] = {}
+    for review in MonthlyReview.objects.filter(
+        user=profile.user,
+        commitment_id__in=item_ids,
+        user_rating__isnull=False,
+    ).order_by("-month", "-updated_at"):
+        if review.commitment_id not in ratings_map and review.user_rating is not None:
+            ratings_map[review.commitment_id] = review.user_rating
+
+    # Build user's own per-category historical cost per use (excluding items with 0 logged uses)
+    all_user_items = list(Commitment.objects.filter(user=profile.user, confirmed=True))
+    all_uses_map = get_actual_uses_by_commitment(all_user_items, today=ref_day)
+    category_cost_samples: dict[str, list[tuple[int, Decimal]]] = {}
+    for uc in all_user_items:
+        u_actual = all_uses_map.get(uc.pk, 0)
+        if u_actual > 0:
+            cat_key = uc.category.strip().lower()
+            category_cost_samples.setdefault(cat_key, []).append(
+                (uc.pk, compute_cost_per_use(uc.amount, u_actual))
+            )
+    for past_rev in MonthlyReview.objects.filter(
+        user=profile.user, actual_use__gt=0
+    ).select_related("commitment"):
+        cat_key = past_rev.commitment.category.strip().lower()
+        rev_cpu = compute_cost_per_use(past_rev.commitment.amount, past_rev.actual_use)
+        category_cost_samples.setdefault(cat_key, []).append((past_rev.commitment_id, rev_cpu))
+
     summaries: list[CommitmentSummary] = []
 
     for item in items:
@@ -324,6 +378,23 @@ def summarize_commitments(
 
         cost_per_use = compute_cost_per_use(item.amount, actual)
         monthly_eq = normalize_monthly_cost(item.amount, item.billing_cycle)
+        item_cat_key = item.category.strip().lower()
+        peer_costs = [
+            cpu for cid, cpu in category_cost_samples.get(item_cat_key, []) if cid != item.pk
+        ]
+
+        user_rating = ratings_map.get(item.pk)
+        pref_weight = item_weights.get(item.pk, cat_weights.get(item_cat_key, 3))
+
+        worth = compute_worth_score(
+            utilization,
+            cost_per_use,
+            category_history_costs=peer_costs,
+            currency=item.currency,
+            user_rating=user_rating,
+            role_config=role_config,
+            actual_uses=actual,
+        )
 
         active_status = item.status in (
             Commitment.Status.ACTIVE,
@@ -344,24 +415,38 @@ def summarize_commitments(
             utilization is not None and utilization < role_config.renewal_utilization_threshold
         )
 
+        days_to_deadline = (
+            (item.cancel_deadline - ref_day).days if item.cancel_deadline is not None else None
+        )
+        cancel_label = _format_cancel_deadline_label(item.cancel_deadline, ref_day)
+        impact_base = monthly_eq if monthly_eq > Decimal("0.00") else item.amount
+        recommendation = recommend_renewal_action(
+            utilization,
+            worth.worth_score,
+            role_config=role_config,
+            days_to_deadline=days_to_deadline,
+            monthly_cost=impact_base,
+            actual_uses=actual,
+            cancel_deadline_label=cancel_label,
+            merchant=item.merchant,
+        )
+
         if item.status == Commitment.Status.CANCELLED:
             verdict_tone = "okay"
             verdict_label = "Cancelled"
         elif item.status == Commitment.Status.RENEWED:
             verdict_tone = "good"
             verdict_label = "Renewed"
-        elif regret_alert and regret_alert.urgency in ("critical", "urgent"):
+        elif (
+            regret_alert
+            and regret_alert.urgency in ("critical", "urgent")
+            and worth.verdict == "regret"
+        ):
             verdict_tone = "regret"
-            verdict_label = "Decision window"
-        elif utilization is None:
-            verdict_tone = "okay"
-            verdict_label = "Promise not set"
-        elif is_below:
-            verdict_tone = "regret"
-            verdict_label = "Low use"
+            verdict_label = worth.verdict_label
         else:
-            verdict_tone = "good"
-            verdict_label = "Worth it"
+            verdict_tone = worth.verdict_tone
+            verdict_label = worth.verdict_label
 
         student_hint = None
         if (
@@ -374,6 +459,20 @@ def summarize_commitments(
                 "lighter plan is available before renewal."
             )
 
+        amount_fmt = format_money(item.amount, item.currency, profile.locale)
+        cpu_fmt = format_money(cost_per_use, item.currency, profile.locale)
+        buddy_note = build_template_buddy_note(
+            merchant=item.merchant,
+            actual_uses=actual,
+            promised_uses=promised,
+            utilization_pct=util_pct,
+            cost_per_use_formatted=cpu_fmt,
+            amount_formatted=amount_fmt,
+            worth=worth,
+            recommendation=recommendation,
+            cancel_deadline_label=cancel_label,
+        )
+
         summaries.append(
             CommitmentSummary(
                 commitment=item,
@@ -383,8 +482,8 @@ def summarize_commitments(
                 utilization_pct=util_pct,
                 bar_pct=bar_pct,
                 cost_per_use=cost_per_use,
-                cost_per_use_formatted=format_money(cost_per_use, item.currency, profile.locale),
-                amount_formatted=format_money(item.amount, item.currency, profile.locale),
+                cost_per_use_formatted=cpu_fmt,
+                amount_formatted=amount_fmt,
                 monthly_equivalent=monthly_eq,
                 monthly_equivalent_formatted=format_money(
                     monthly_eq, item.currency, profile.locale
@@ -393,8 +492,18 @@ def summarize_commitments(
                 is_below_threshold=is_below,
                 verdict_tone=verdict_tone,
                 verdict_label=verdict_label,
+                worth=worth,
+                recommendation=recommendation,
+                money_impact_formatted=format_money(
+                    recommendation.money_impact_amount,
+                    item.currency,
+                    profile.locale,
+                ),
+                preference_weight=pref_weight,
+                user_rating=user_rating,
+                buddy_note=buddy_note,
                 student_plan_hint=student_hint,
-                cancel_deadline_label=_format_cancel_deadline_label(item.cancel_deadline, ref_day),
+                cancel_deadline_label=cancel_label,
             )
         )
 
@@ -547,4 +656,169 @@ def summarize_user_dashboard(
         upcoming_timeline=upcoming_timeline,
         checkin_candidate=checkin_candidate,
         business_split=business_split,
+    )
+
+
+@transaction.atomic
+def set_commitment_preference_and_rating(
+    user: AbstractBaseUser,
+    commitment: Commitment,
+    *,
+    preference_weight: int | None = None,
+    user_rating: int | None = None,
+    today: date | None = None,
+) -> tuple[int, int | None]:
+    """Persist user's importance weight (1..5) and/or 'was it worth it?' rating (1..5)."""
+    if commitment.user_id != user.id:
+        raise ValueError("Cannot update preference or rating for another user's commitment.")
+
+    saved_weight = 3
+    if preference_weight is not None:
+        bounded_w = max(1, min(5, int(preference_weight)))
+        pref, _ = PreferenceWeight.objects.update_or_create(
+            user=user,
+            commitment=commitment,
+            defaults={"weight": bounded_w, "category": commitment.category},
+        )
+        saved_weight = pref.weight
+    else:
+        existing_pref = PreferenceWeight.objects.filter(user=user, commitment=commitment).first()
+        if existing_pref is not None:
+            saved_weight = existing_pref.weight
+
+    saved_rating: int | None = None
+    ref_day = today or timezone.localdate()
+    if user_rating is not None:
+        bounded_r = max(1, min(5, int(user_rating)))
+        month_start = ref_day.replace(day=1)
+        actual_uses = get_actual_uses_by_commitment([commitment], today=ref_day).get(
+            commitment.pk, 0
+        )
+        review, _ = MonthlyReview.objects.update_or_create(
+            user=user,
+            commitment=commitment,
+            month=month_start,
+            defaults={"user_rating": bounded_r, "actual_use": actual_uses},
+        )
+        saved_rating = review.user_rating
+
+    return saved_weight, saved_rating
+
+
+@transaction.atomic
+def save_allocation_preferences(
+    user: AbstractBaseUser,
+    *,
+    weights_by_id: dict[int, int],
+) -> int:
+    """Persist updated preference weights (1..5) for commitments owned by ``user``."""
+    owned = Commitment.objects.filter(
+        user=user,
+        confirmed=True,
+        pk__in=list(weights_by_id.keys()),
+    )
+    updated = 0
+    for item in owned:
+        weight_val = max(1, min(5, int(weights_by_id[item.pk])))
+        PreferenceWeight.objects.update_or_create(
+            user=user,
+            commitment=item,
+            defaults={"weight": weight_val, "category": item.category},
+        )
+        updated += 1
+    return updated
+
+
+@dataclass(frozen=True)
+class AllocationViewRow:
+    """Presentation row combining AllocationShare with formatted currency strings."""
+
+    summary: CommitmentSummary
+    seg_index: int
+    cost_formatted: str
+    suggested_formatted: str
+    pct_of_budget: float
+    was_capped_by_cost: bool
+    explanation: str
+
+
+@dataclass(frozen=True)
+class AllocationPageData:
+    """Structured context payload for the live Budget Allocation screen."""
+
+    profile: UserProfile
+    discretionary_budget: Decimal
+    discretionary_budget_value: str
+    total_allocated_formatted: str
+    leftover_formatted: str
+    leftover_pct: float
+    rows: list[AllocationViewRow]
+    result: AllocationResult
+
+
+def summarize_user_allocation(
+    user: AbstractBaseUser,
+    *,
+    discretionary_budget: Decimal | None = None,
+    today: date | None = None,
+) -> AllocationPageData:
+    """Compute discretionary allocation splits for ``user``'s active recurring commitments."""
+    ref_day = today or timezone.localdate()
+    profile = get_or_create_profile(user)
+    active_items = list(list_user_commitments(user, status_filter="active"))
+    recurring = [c for c in active_items if c.billing_cycle != Commitment.BillingCycle.ONE_TIME]
+    summaries = summarize_commitments(recurring, profile=profile, today=ref_day)
+
+    if discretionary_budget is not None:
+        target_budget = max(Decimal("0.00"), discretionary_budget)
+    elif profile.monthly_budget is not None and profile.monthly_budget > Decimal("0.00"):
+        target_budget = profile.monthly_budget
+    else:
+        target_budget = sum(
+            (s.monthly_equivalent for s in summaries),
+            Decimal("0.00"),
+        )
+
+    alloc_inputs = [
+        AllocationInput(
+            item_id=s.commitment.pk,
+            merchant=s.commitment.merchant,
+            category=s.commitment.category,
+            monthly_cost=s.monthly_equivalent,
+            worth_score=s.worth.worth_score,
+            preference_weight=s.preference_weight,
+        )
+        for s in summaries
+    ]
+    result = compute_budget_allocation(alloc_inputs, target_budget)
+
+    summary_by_id = {s.commitment.pk: s for s in summaries}
+    rows: list[AllocationViewRow] = []
+    for idx, share in enumerate(result.items):
+        rows.append(
+            AllocationViewRow(
+                summary=summary_by_id[share.item_id],
+                seg_index=idx % 5,
+                cost_formatted=format_money(share.monthly_cost, profile.currency, profile.locale),
+                suggested_formatted=format_money(
+                    share.suggested_share, profile.currency, profile.locale
+                ),
+                pct_of_budget=share.pct_of_budget,
+                was_capped_by_cost=share.was_capped_by_cost,
+                explanation=share.explanation,
+            )
+        )
+
+    return AllocationPageData(
+        profile=profile,
+        discretionary_budget=result.discretionary_budget,
+        discretionary_budget_value=f"{result.discretionary_budget:.2f}".rstrip("0").rstrip(".")
+        or "0",
+        total_allocated_formatted=format_money(
+            result.total_allocated, profile.currency, profile.locale
+        ),
+        leftover_formatted=format_money(result.leftover, profile.currency, profile.locale),
+        leftover_pct=result.leftover_pct,
+        rows=rows,
+        result=result,
     )

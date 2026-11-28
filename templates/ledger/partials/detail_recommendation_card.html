@@ -1,0 +1,29 @@
+<section id="detail-recommendation-card" class="card {% if summary.recommendation.action == 'renew' %}card-green{% elif summary.recommendation.action in 'cancel,pause' %}card-coral{% endif %}" aria-labelledby="rec-heading" {% if hx_oob %}hx-swap-oob="outerHTML"{% endif %}>
+  <div class="meta-row">
+    <h2 id="rec-heading">Recommendation: {{ summary.recommendation.action_label }}</h2>
+    <span class="badge {% if summary.recommendation.money_impact_kind == 'spent' %}badge-good{% else %}badge-regret{% endif %}">
+      {% if summary.recommendation.money_impact_kind == "spent" %}
+        Keep {{ summary.money_impact_formatted }}/mo
+      {% else %}
+        Potential {{ summary.money_impact_formatted }}/mo saved
+      {% endif %}
+    </span>
+  </div>
+  <p>{{ summary.recommendation.reason }}</p>
+  <p class="hint">Window check: {{ summary.recommendation.deadline_note }}</p>
+
+  <h3 style="margin-block-start: 0.75rem;">Next steps</h3>
+  <ol>
+    {% for step in summary.recommendation.next_steps %}
+      <li>{{ step }}</li>
+    {% endfor %}
+  </ol>
+
+  {% if commitment.cancel_url %}
+    <p style="margin-block-start: 0.75rem;">
+      <a class="btn btn-secondary btn-sm" href="{{ commitment.cancel_url }}" target="_blank" rel="noopener noreferrer">Open cancellation link</a>
+    </p>
+  {% endif %}
+
+  <p class="hint" style="margin-block-end: 0;">{{ summary.recommendation.disclaimer }}</p>
+</section>

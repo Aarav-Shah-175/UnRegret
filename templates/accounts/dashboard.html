@@ -104,7 +104,10 @@
           </div>
           <p><strong>Optimism multiplier:</strong> {{ dashboard.optimism.status_label }}</p>
           <p class="hint">{{ dashboard.optimism.summary_text }}</p>
-          <p class="hint" style="margin-block-end: 0;">{{ dashboard.role_config.tone_note }}</p>
+          <p class="hint">{{ dashboard.role_config.tone_note }}</p>
+          <div class="btn-row">
+            <a class="btn btn-secondary btn-sm" href="{% url 'ledger:allocation' %}">Where is my money best spent?</a>
+          </div>
         </section>
       {% endif %}
 

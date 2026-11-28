@@ -1,13 +1,17 @@
 "use strict";
 
 (function () {
-  function formatInr(amount) {
+  function formatMoney(amount, currency = "INR", locale = "en-IN") {
     const val = Math.round(Number(amount) || 0);
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(val);
+    try {
+      return new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency,
+        maximumFractionDigits: 0,
+      }).format(val);
+    } catch {
+      return `${currency} ${val}`;
+    }
   }
 
   /* 1. Onboarding single-question wizard */
@@ -137,6 +141,8 @@
     const root = document.querySelector("[data-allocation-app]");
     if (!root) return;
 
+    const currency = root.dataset.currency || "INR";
+    const locale = root.dataset.locale || "en-IN";
     const budgetInput = root.querySelector("#allocation-budget");
     const sliders = Array.from(root.querySelectorAll("[data-weight-slider]"));
     const totalEl = root.querySelector("[data-allocation-total]");
@@ -151,30 +157,43 @@
         const w = Number(slider.dataset.worth || 0.5);
         const cost = Number(slider.dataset.cost || 0);
         const slug = slider.dataset.slug || "";
+        const merchant = slider.dataset.merchant || slug;
         const score = p * (0.5 + w);
-        return { card, slider, p, w, cost, slug, score };
+        slider.setAttribute("aria-valuetext", `${p} out of 5`);
+        return { card, slider, p, w, cost, slug, merchant, score };
       });
 
       const sumScore = rows.reduce((acc, r) => acc + r.score, 0) || 1;
       let allocatedTotal = 0;
 
       rows.forEach((row) => {
-        const raw = budget * (row.score / sumScore);
-        const share = Math.min(Math.round(raw), row.cost);
+        const uncapped = budget > 0 ? budget * (row.score / sumScore) : 0;
+        const share = Math.min(Math.round(uncapped), row.cost);
+        const wasCapped = uncapped > row.cost && share === Math.round(row.cost);
         allocatedTotal += share;
 
         const weightLabel = row.card?.querySelector("[data-weight-display]");
         const shareLabel = row.card?.querySelector("[data-share-display]");
         const pctLabel = row.card?.querySelector("[data-pct-display]");
+        const explanationLabel = row.card?.querySelector("[data-explanation-display]");
         if (weightLabel) weightLabel.textContent = `${row.p} / 5`;
-        if (shareLabel) shareLabel.textContent = formatInr(share);
+        if (shareLabel) shareLabel.textContent = formatMoney(share, currency, locale);
         const pct = budget > 0 ? ((share / budget) * 100).toFixed(1) : "0.0";
         if (pctLabel) pctLabel.textContent = `${pct}% of discretionary budget`;
+        if (explanationLabel) {
+          if (budget <= 0) {
+            explanationLabel.textContent = "Set a discretionary budget above zero to see suggested shares.";
+          } else if (wasCapped) {
+            explanationLabel.textContent = `Importance ${row.p}/5 × worth ${row.w.toFixed(2)}; capped at this item's actual cost.`;
+          } else {
+            explanationLabel.textContent = `Importance ${row.p}/5 × worth ${row.w.toFixed(2)} gives a ${pct}% share.`;
+          }
+        }
 
         const seg = ratioBar?.querySelector(`[data-seg-slug="${row.slug}"]`);
         if (seg) {
           seg.style.width = `${pct}%`;
-          seg.title = `${row.slug}: ${formatInr(share)}`;
+          seg.title = `${row.merchant}: ${formatMoney(share, currency, locale)}`;
         }
       });
 
@@ -183,9 +202,10 @@
       const leftoverSeg = ratioBar?.querySelector("[data-seg-leftover]");
       if (leftoverSeg) {
         leftoverSeg.style.width = `${leftoverPct}%`;
+        leftoverSeg.title = `Leftover: ${formatMoney(leftover, currency, locale)}`;
       }
-      if (totalEl) totalEl.textContent = formatInr(allocatedTotal);
-      if (leftoverEl) leftoverEl.textContent = formatInr(leftover);
+      if (totalEl) totalEl.textContent = formatMoney(allocatedTotal, currency, locale);
+      if (leftoverEl) leftoverEl.textContent = formatMoney(leftover, currency, locale);
     }
 
     budgetInput?.addEventListener("input", recalculate);
