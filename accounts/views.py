@@ -25,6 +25,7 @@ from accounts.services import (
     save_onboarding_step,
     update_profile_settings,
 )
+from gmail_sync.services import get_connection_for_user
 
 ONBOARDING_STEPS: dict[int, dict[str, str]] = {
     1: {
@@ -204,6 +205,8 @@ def settings_view(request: HttpRequest) -> HttpResponse:
             }
         )
 
+    gmail_connection = get_connection_for_user(request.user)
+
     return render(
         request,
         "accounts/settings.html",
@@ -212,6 +215,7 @@ def settings_view(request: HttpRequest) -> HttpResponse:
             "active_nav": "settings",
             "profile": profile,
             "form": form,
+            "gmail_connection": gmail_connection,
             "example_large": format_money(123456, profile.currency, profile.locale),
             "budget_formatted": (
                 format_money(profile.monthly_budget, profile.currency, profile.locale)

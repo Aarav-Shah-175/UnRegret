@@ -114,25 +114,32 @@
       </form>
     </section>
 
-    <section class="card" aria-labelledby="gmail-heading">
+    <section class="card {% if gmail_connection and gmail_connection.status == 'expired' %}card-coral{% endif %}" aria-labelledby="gmail-heading">
       <div class="meta-row">
         <h2 id="gmail-heading">Gmail connection (read-only)</h2>
-        <span class="badge {% if GMAIL_ENABLED and profile.can_connect_gmail %}badge-good{% else %}badge-okay{% endif %}">
+        <span class="badge {% if GMAIL_ENABLED and profile.can_connect_gmail and gmail_connection and gmail_connection.status == 'connected' %}badge-good{% elif gmail_connection and gmail_connection.status == 'expired' %}badge-regret{% else %}badge-okay{% endif %}">
           {% include "partials/icon.html" with name="mail" size=15 %}
           <span>
             {% if not profile.can_connect_gmail %}
               Manual-only (18+ confirmation required)
-            {% elif GMAIL_ENABLED %}
-              Eligible (connects in Phase 6)
-            {% else %}
+            {% elif not GMAIL_ENABLED %}
               Manual mode (GMAIL_ENABLED=false)
+            {% elif gmail_connection and gmail_connection.status == "connected" %}
+              Connected (read-only)
+            {% elif gmail_connection and gmail_connection.status == "expired" %}
+              Reconnect needed
+            {% else %}
+              Ready to connect (read-only)
             {% endif %}
           </span>
         </span>
       </div>
-      <p style="margin-block-end: 0;">
+      <p>
         When enabled for adults 18+, {{ app_name }} uses only <code>gmail.readonly</code> to scan bills and receipts — never sending, deleting, or editing email, and never storing full email bodies.
       </p>
+      <div class="btn-row">
+        <a class="btn btn-secondary btn-sm" href="{% url 'gmail_sync:connect' %}">Manage Gmail connection &amp; privacy</a>
+      </div>
     </section>
 
     <section class="card card-teal" aria-labelledby="memory-heading">
