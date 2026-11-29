@@ -1,9 +1,9 @@
 # UnRegret Progress
 
 ## Current Status
-- **Active Phase:** Phase 9 — Security hardening, CSP, rate limiting, privacy & JSON export, demo seeding, and E2E QA (awaiting Gate 9 review)
-- **Active Branch:** `phase/9-hardening`
-- **Latest Tag:** `v0.8` (pushed `main`, `v0.0`–`v0.8` to `origin`)
+- **Active Phase:** Phase 10 — Deployment configuration, `DEPLOY.md`, `PILOT_CHECKLIST.md`, and pre-launch verification (awaiting Gate 10 host selection before `v1.0` tag)
+- **Active Branch:** `phase/10-deploy-pilot`
+- **Latest Tag:** `v0.9` (pushed `main`, `v0.0`–`v0.9` to `origin`)
 
 ## Completed
 - [x] **Phase 0 (`v0.0`):** Repo setup, `.gitignore`, Python 3.12 `venv/`, split settings, app skeletons, pure-Python `engine/`, `SPEC.md`, `AGENTS.md`, Antigravity rules, CI, and baseline checks.
@@ -31,11 +31,14 @@
   - Wrote [phase-8-plan.md](./artifacts/phase-8-plan.md), built calendar-month report aggregation, `MonthlyReview` persistence, formula-safe CSV export (`render_monthly_report_csv`), and buddy month-end summary (`ai.gateway.phrase_note()`).
   - Implemented `/reports/` & `/reports/export.csv` (`reports/views.py`, `reports/urls.py`), wired signed-in **Report** navigation cleanly, made `static/js/charts.js` currency labels dynamic, and hooked month-end `MONTHLY_REPORT` alerts into `run_scheduled_jobs`.
   - Added 4 test suites (`tests/test_reports.py`), ran full Chrome responsive QA (`360px`, `768px`, `1280px`) verifying Chart.js rendering + live stepper save, and wrote [phase-8-walkthrough.md](./artifacts/phase-8-walkthrough.md).
-- [x] **Phase 9:**
+- [x] **Phase 9 (`v0.9`):**
   - Wrote [phase-9-plan.md](./artifacts/phase-9-plan.md) and enabled strict Django 6.1 CSP (`script-src 'self'`, `htmx-config allowEval:false`), `X-Frame-Options: DENY`, `Referrer-Policy`, and production `CSRF_TRUSTED_ORIGINS` (`check --deploy` clean).
   - Implemented `config/ratelimit.py` (`RateLimitMiddleware` `429` throttling on auth & AI endpoints), public `/privacy/` disclosure page, sanitized `/settings/export.json` download, `404`/`403`/`429`/`500` error templates, `python manage.py seed_demo`, CI `pip-audit`, and Dashboard HTMX query dedupe.
   - Added [test_security_hardening.py](../../tests/test_security_hardening.py) and [test_e2e_journey.py](../../tests/test_e2e_journey.py) (`90 passed` total), verified strict CSP & seeded views in Chrome (`360px`, `768px`, `1280px`), and wrote [phase-9-walkthrough.md](./artifacts/phase-9-walkthrough.md).
+- [x] **Phase 10 (awaiting Gate 10 before `v1.0` tag):**
+  - Wrote [phase-10-plan.md](./artifacts/phase-10-plan.md), added `Procfile` and `.python-version` (`3.12.10`), documented production HTTPS env vars in `.env.example`, and removed the orphaned `chart.umd.min.js.map` sourcemap footer so WhiteNoise `CompressedManifestStaticFilesStorage` compiles cleanly under `config.settings.prod`.
+  - Added optional `SCHEDULER_TOKEN` and fail-closed `POST /notifications/cron/` (`404` when unset, constant-time token check, `10/min` rate limit, non-PII aggregate JSON summary).
+  - Wrote [DEPLOY.md](./DEPLOY.md) (Render, PythonAnywhere, Fly.io, Postgres, Brevo SMTP, live HTTPS Google OAuth callbacks) and [PILOT_CHECKLIST.md](./PILOT_CHECKLIST.md) (18+ consent, Google Testing-mode limits, metrics), updated [README.md](../../README.md), added [test_deploy_pilot.py](../../tests/test_deploy_pilot.py), ran Chrome QA (`360px`, `768px`, `1280px`), and wrote [phase-10-walkthrough.md](./artifacts/phase-10-walkthrough.md).
 
 ## Next Up
-- Merge `phase/9-hardening` into `main`, tag `v0.9`, and push to `origin` once Gate 9 is approved.
-- **Phase 10:** Deployment & pilot (`NEED FROM YOU` host selection, `docs/DEPLOY.md`, `docs/PILOT_CHECKLIST.md`, live production checklist, and `v1.0`).
+- Wait for user host choice (`NEED FROM YOU`) and `"continue"` at **Gate 10**, then merge `phase/10-deploy-pilot` into `main`, tag `v1.0`, and push to `origin`.
