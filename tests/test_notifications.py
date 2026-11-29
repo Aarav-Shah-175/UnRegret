@@ -389,3 +389,102 @@ def test_django_mailer_builds_console_and_brevo_smtp_backends() -> None:
         assert smtp_conn.port == 587
         assert smtp_conn.username == "relay-login@smtp-brevo.com"
         assert smtp_conn.use_tls is True
+
+    api_cfg = _build_default_mailer(
+        backend="notifications.email_backends.BrevoApiEmailBackend",
+        host="smtp-relay.brevo.com",
+        port=587,
+        username="",
+        password="",
+        use_tls=True,
+        use_ssl=False,
+        timeout=15,
+        brevo_api_key="xkeysib-test-key",  # noqa: S106
+        brevo_api_url="https://api.brevo.com/v3/smtp/email",
+    )
+    assert api_cfg["BACKEND"] == "notifications.email_backends.BrevoApiEmailBackend"
+    assert api_cfg["OPTIONS"]["api_key"] == "xkeysib-test-key"  # noqa: S106
+    assert api_cfg["OPTIONS"]["api_url"] == "https://api.brevo.com/v3/smtp/email"
+
+    with override_settings(MAILERS={"default": api_cfg}):
+        api_conn = mail.mailers["default"]
+        assert api_conn.__class__.__name__ == "BrevoApiEmailBackend"
+        assert api_conn.api_key == "xkeysib-test-key"  # noqa: S106
+
+
+def test_brevo_api_email_backend_sends_payload_and_handles_errors() -> None:
+    """BrevoApiEmailBackend posts Brevo v3 JSON over HTTPS and respects fail_silently."""
+    import json
+    from urllib.error import HTTPError
+
+    from django.core.mail import EmailMultiAlternatives
+
+    from notifications.email_backends import BrevoApiEmailBackend
+
+    captured: dict[str, object] = {}
+
+    class _FakeResp:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    def _fake_urlopen(request, timeout=15):
+        captured["url"] = request.full_url
+        captured["method"] = request.get_method()
+        captured["headers"] = {k.lower(): v for k, v in request.header_items()}
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return _FakeResp()
+
+    msg = EmailMultiAlternatives(
+        subject="UnRegret check-in",
+        body="Plain calm reminder.",
+        from_email="UnRegret <noreply@example.com>",
+        to=["Aarav <aarav@example.com>"],
+        reply_to=["support@example.com"],
+    )
+    msg.attach_alternative("<p>HTML calm reminder.</p>", "text/html")
+
+    backend = BrevoApiEmailBackend(
+        api_key="xkeysib-live-placeholder",  # noqa: S106
+        timeout=12,
+    )
+    with patch("notifications.email_backends.urlopen", side_effect=_fake_urlopen):
+        sent = backend.send_messages([msg])
+
+    assert sent == 1
+    assert captured["url"] == "https://api.brevo.com/v3/smtp/email"
+    assert captured["method"] == "POST"
+    assert captured["headers"]["api-key"] == "xkeysib-live-placeholder"
+    assert captured["headers"]["content-type"] == "application/json"
+    assert captured["body"]["sender"] == {"email": "noreply@example.com", "name": "UnRegret"}
+    assert captured["body"]["to"] == [{"email": "aarav@example.com", "name": "Aarav"}]
+    assert captured["body"]["replyTo"] == {"email": "support@example.com"}
+    assert captured["body"]["textContent"] == "Plain calm reminder."
+    assert captured["body"]["htmlContent"] == "<p>HTML calm reminder.</p>"
+
+    def _raise_http_error(*_args, **_kwargs):
+        raise HTTPError(
+            "https://api.brevo.com/v3/smtp/email",
+            401,
+            "Unauthorized",
+            hdrs=None,
+            fp=None,
+        )
+
+    with (
+        patch("notifications.email_backends.urlopen", side_effect=_raise_http_error),
+        pytest.raises(RuntimeError, match="HTTP 401"),
+    ):
+        backend.send_messages([msg])
+
+    silent_backend = BrevoApiEmailBackend(
+        fail_silently=True,
+        api_key="xkeysib-live-placeholder",  # noqa: S106
+    )
+    with patch("notifications.email_backends.urlopen", side_effect=_raise_http_error):
+        assert silent_backend.send_messages([msg]) == 0

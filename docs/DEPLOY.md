@@ -13,11 +13,14 @@ Set these variables in your host's environment/secrets panel (never commit `.env
 | Variable | Required in Prod | Description / Example |
 | --- | --- | --- |
 | `DJANGO_SETTINGS_MODULE` | Yes | `config.settings.prod` (`config/wsgi.py` also defaults to `config.settings.prod`) |
+| `PYTHON_VERSION` | Render | `3.12.10` (matches `.python-version`) |
 | `SECRET_KEY` | Yes | Long random string (`python -c "import secrets; print(secrets.token_urlsafe(50))"`) |
-| `ALLOWED_HOSTS` | Yes | Comma-separated hostnames, e.g. `unregret-pilot.onrender.com` |
-| `CSRF_TRUSTED_ORIGINS` | Yes (HTTPS) | Comma-separated HTTPS origins, e.g. `https://unregret-pilot.onrender.com` |
+| `ALLOWED_HOSTS` | Yes | `.onrender.com` (or your custom host; `*.onrender.com` is normalized cleanly and `RENDER_EXTERNAL_HOSTNAME` is auto-added) |
+| `CSRF_TRUSTED_ORIGINS` | Yes (HTTPS) | `https://*.onrender.com` (or exact `https://<your-app>.onrender.com`) |
 | `SECURE_SSL_REDIRECT` | Prod (`true`) | Redirect HTTP to HTTPS (`true`; `SECURE_PROXY_SSL_HEADER` is preconfigured) |
-| `DATABASE_URL` | Prod Postgres | Postgres connection string, e.g. `postgres://user:pass@host:5432/dbname` |
+| `DATABASE_URL` | Prod Postgres | External Postgres URL from **Neon** or **Supabase**, e.g. `postgresql://user:pass@host/dbname?sslmode=require` |
+| `DATABASE_SSL_REQUIRE` | Prod Postgres | Defaults to `true` whenever `DATABASE_URL` uses PostgreSQL (enforces `sslmode=require`) |
+| `DB_CONN_MAX_AGE` | Optional | Defaults to `600` (set `0` if using Supabase/PgBouncer transaction pooler on port `6543`) |
 | `AI_ENABLED` | Optional | `false` (deterministic rule fallbacks) or `true` (enables Groq phrasing/extraction) |
 | `GROQ_API_KEY` | If `AI_ENABLED=true` | Groq API key from console.groq.com |
 | `GROQ_MODEL_FAST` | If `AI_ENABLED=true` | Fast model ID, e.g. `openai/gpt-oss-20b` or `llama-3.1-8b-instant` |
@@ -26,13 +29,14 @@ Set these variables in your host's environment/secrets panel (never commit `.env
 | `GOOGLE_CLIENT_ID` | For Google OAuth | Web application OAuth Client ID from Google Cloud Console |
 | `GOOGLE_CLIENT_SECRET` | For Google OAuth | Web application OAuth Client Secret |
 | `FERNET_KEY` | If `GMAIL_ENABLED=true` | Generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
-| `EMAIL_BACKEND` | Optional | `django.core.mail.backends.smtp.EmailBackend` for Brevo SMTP (`console` locally) |
-| `EMAIL_HOST` | With SMTP | `smtp-relay.brevo.com` |
-| `EMAIL_PORT` | With SMTP | `587` |
-| `EMAIL_USE_TLS` | With SMTP | `true` |
-| `EMAIL_HOST_USER` | With SMTP | Your Brevo SMTP login |
-| `EMAIL_HOST_PASSWORD` | With SMTP | Your Brevo SMTP key |
-| `DEFAULT_FROM_EMAIL` | With SMTP | Verified sender email, e.g. `UnRegret <noreply@yourdomain.com>` |
+| `EMAIL_BACKEND` | Optional | `notifications.email_backends.BrevoApiEmailBackend` on Render Free (blocks SMTP ports `25/465/587`), or `django.core.mail.backends.smtp.EmailBackend` when SMTP is allowed |
+| `BREVO_API_KEY` | Recommended (Render) | Brevo Transactional API v3 key (`xkeysib-...`); sends over HTTPS `https://api.brevo.com/v3/smtp/email` (`prod.py` also auto-selects `BrevoApiEmailBackend` if `EMAIL_BACKEND` is unset and `BREVO_API_KEY` is provided) |
+| `EMAIL_HOST` | With SMTP only | `smtp-relay.brevo.com` |
+| `EMAIL_PORT` | With SMTP only | `587` |
+| `EMAIL_USE_TLS` | With SMTP only | `true` |
+| `EMAIL_HOST_USER` | With SMTP only | Your Brevo SMTP login |
+| `EMAIL_HOST_PASSWORD` | With SMTP only | Your Brevo SMTP key |
+| `DEFAULT_FROM_EMAIL` | With email | Verified Brevo sender email, e.g. `UnRegret <noreply@yourdomain.com>` |
 | `SCHEDULER_TOKEN` | Optional cron URL | Secret string enabling `POST /notifications/cron/`; leave blank to keep route disabled (`404`) |
 
 ---
@@ -66,15 +70,15 @@ Once your host gives you a live HTTPS domain (for example `https://unregret-pilo
 
 Pick one host below (never commit secrets into Git):
 
-### Option A: Render (Free Web Service + Managed Postgres)
-1. Push your repository branch to GitHub.
-2. In Render, create a **PostgreSQL** instance (free tier) and copy its **Internal Database URL** into `DATABASE_URL`.
-3. Create a **Web Service** connected to your repo:
-   - **Runtime:** Python (`3.12.10` via `.python-version`)
-   - **Build Command:** `pip install -r requirements.txt && python manage.py migrate --noinput && python manage.py collectstatic --noinput`
+### Option A: Render Free Web Service + External PostgreSQL (Neon or Supabase)
+1. Push your repository branch (`main` or `phase/10-deploy-pilot`) to GitHub.
+2. Create a free PostgreSQL database on **Neon** or **Supabase** and copy its connection string into `DATABASE_URL` (SSL `sslmode=require` is applied automatically for PostgreSQL in `config/settings/base.py`). If using a transaction-mode connection pooler (e.g., Supabase port `6543`), optionally set `DB_CONN_MAX_AGE=0`.
+3. Create a **Web Service** on Render connected to your GitHub repo:
+   - **Runtime:** Python (`3.12.10` via `.python-version` and `PYTHON_VERSION=3.12.10`)
+   - **Build Command:** `./build.sh` *(installs `requirements.txt`, collects WhiteNoise static assets, and runs `migrate --noinput`)*
    - **Start Command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60`
    - **Health Check Path:** `/health/`
-4. Add the environment variables from Section 1 (`DJANGO_SETTINGS_MODULE=config.settings.prod`, `ALLOWED_HOSTS=<app>.onrender.com`, `CSRF_TRUSTED_ORIGINS=https://<app>.onrender.com`, etc.).
+4. Add the environment variables from Section 1 (`DJANGO_SETTINGS_MODULE=config.settings.prod`, `SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS=.onrender.com`, `CSRF_TRUSTED_ORIGINS=https://*.onrender.com`, `BREVO_API_KEY=...`, `EMAIL_BACKEND=notifications.email_backends.BrevoApiEmailBackend`, `DEFAULT_FROM_EMAIL`, Google OAuth keys, Groq keys, `FERNET_KEY`). Note: Render Free blocks outbound SMTP ports (`25`, `465`, `587`), so `BrevoApiEmailBackend` uses HTTPS (`https://api.brevo.com/v3/smtp/email`) on port `443`.
 5. **15-minute scheduler on Render Free:** Render Free web services sleep when idle and do not include free native cron jobs. Set `SCHEDULER_TOKEN` in Render env vars, then add a free monitor on **cron-job.org** (or GitHub Actions `schedule`) every 15 minutes sending:
    - Method: `POST`
    - URL: `https://<app>.onrender.com/notifications/cron/`

@@ -16,30 +16,91 @@ BASE_DIR = Path(django_settings.BASE_DIR)
 
 
 def test_deploy_and_pilot_artifacts_exist() -> None:
-    """Verify Procfile, .python-version, DEPLOY.md, and PILOT_CHECKLIST.md include essentials."""
+    """Verify Render build.sh, Procfile, .python-version, .env.example, and pilot docs."""
     procfile = (BASE_DIR / "Procfile").read_text(encoding="utf-8")
     assert "python manage.py migrate --noinput" in procfile
     assert "python manage.py collectstatic --noinput" in procfile
     assert "gunicorn config.wsgi:application" in procfile
 
+    build_sh = (BASE_DIR / "build.sh").read_text(encoding="utf-8")
+    assert "set -o errexit" in build_sh
+    assert "pip install -r requirements.txt" in build_sh
+    assert "python manage.py collectstatic --noinput" in build_sh
+    assert "python manage.py migrate --noinput" in build_sh
+
     python_version = (BASE_DIR / ".python-version").read_text(encoding="utf-8").strip()
-    assert python_version.startswith("3.12")
+    assert python_version == "3.12.10"
+
+    env_example = (BASE_DIR / ".env.example").read_text(encoding="utf-8")
+    for token in (
+        "BREVO_API_KEY",
+        "DATABASE_SSL_REQUIRE",
+        "RENDER_EXTERNAL_HOSTNAME",
+        "SCHEDULER_TOKEN",
+    ):
+        assert token in env_example
 
     deploy_doc = (BASE_DIR / "docs" / "DEPLOY.md").read_text(encoding="utf-8")
     for required_token in (
         "config.settings.prod",
         "DATABASE_URL",
+        "DATABASE_SSL_REQUIRE",
         "CSRF_TRUSTED_ORIGINS",
         "SCHEDULER_TOKEN",
+        "BREVO_API_KEY",
+        "https://api.brevo.com/v3/smtp/email",
+        "./build.sh",
+        "Neon",
+        "Supabase",
         "/accounts/google/login/callback/",
         "/gmail/callback/",
-        "smtp-relay.brevo.com",
     ):
         assert required_token in deploy_doc
 
     pilot_doc = (BASE_DIR / "docs" / "PILOT_CHECKLIST.md").read_text(encoding="utf-8")
     for required_token in ("18+", "gmail.readonly", "100", "7 days", "/settings/export.json"):
         assert required_token in pilot_doc
+
+
+def test_prod_render_hosts_postgres_ssl_and_brevo_api_auto_config() -> None:
+    """Verify prod settings handle *.onrender.com, Render hostname, Neon SSL, and Brevo API."""
+    env = os.environ.copy()
+    env.update(
+        {
+            "DJANGO_SETTINGS_MODULE": "config.settings.prod",
+            "SECRET_KEY": (
+                "prod-render-test-key-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+            ),
+            "ALLOWED_HOSTS": "*.onrender.com",
+            "RENDER_EXTERNAL_HOSTNAME": "unregret-pilot.onrender.com",
+            "CSRF_TRUSTED_ORIGINS": "https://*.onrender.com",
+            "DATABASE_URL": "postgresql://demo:pass@ep-demo.us-east-2.aws.neon.tech/unregret",
+            "EMAIL_BACKEND": "",
+            "BREVO_API_KEY": "xkeysib-test-placeholder-value",
+        }
+    )
+    script = (
+        "import django; django.setup(); "
+        "from django.conf import settings; "
+        "assert '.onrender.com' in settings.ALLOWED_HOSTS; "
+        "assert 'unregret-pilot.onrender.com' in settings.ALLOWED_HOSTS; "
+        "assert 'https://*.onrender.com' in settings.CSRF_TRUSTED_ORIGINS; "
+        "assert 'https://unregret-pilot.onrender.com' in settings.CSRF_TRUSTED_ORIGINS; "
+        "assert settings.DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql'; "
+        "assert settings.DATABASES['default']['OPTIONS']['sslmode'] == 'require'; "
+        "mailer = settings.MAILERS['default']; "
+        "assert mailer['BACKEND'] == 'notifications.email_backends.BrevoApiEmailBackend'; "
+        "assert mailer['OPTIONS']['api_key'] == 'xkeysib-test-placeholder-value'"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", script],
+        cwd=BASE_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, f"stdout={result.stdout}\nstderr={result.stderr}"
 
 
 def test_prod_wsgi_and_collectstatic_build_manifest(tmp_path: Path) -> None:

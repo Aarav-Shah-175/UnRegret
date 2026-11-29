@@ -147,13 +147,19 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
-        conn_health_checks=True,
-    )
-}
+_default_db = dj_database_url.config(
+    default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    conn_max_age=env.int("DB_CONN_MAX_AGE", default=600),
+    conn_health_checks=True,
+)
+_database_url_set = bool(env.str("DATABASE_URL", default="").strip())
+_database_ssl_require = env.bool("DATABASE_SSL_REQUIRE", default=_database_url_set)
+if _database_ssl_require and _default_db.get("ENGINE") == "django.db.backends.postgresql":
+    _db_options = dict(_default_db.get("OPTIONS") or {})
+    _db_options.setdefault("sslmode", "require")
+    _default_db["OPTIONS"] = _db_options
+
+DATABASES = {"default": _default_db}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -181,7 +187,7 @@ STORAGES = {
 }
 
 
-def _build_default_mailer(
+def build_default_mailer(
     *,
     backend: str,
     host: str,
@@ -191,8 +197,10 @@ def _build_default_mailer(
     use_tls: bool,
     use_ssl: bool,
     timeout: int,
+    brevo_api_key: str = "",
+    brevo_api_url: str = "https://api.brevo.com/v3/smtp/email",
 ) -> dict[str, object]:
-    """Build Django 6.1 MAILERS['default'] config without passing SMTP options to console."""
+    """Build Django 6.1 MAILERS['default'] config supporting console, SMTP, and Brevo HTTP API."""
     cfg: dict[str, object] = {"BACKEND": backend}
     if backend == "django.core.mail.backends.smtp.EmailBackend":
         smtp_options: dict[str, object] = {
@@ -207,15 +215,27 @@ def _build_default_mailer(
         else:
             smtp_options["use_tls"] = use_tls
         cfg["OPTIONS"] = smtp_options
+    elif backend == "notifications.email_backends.BrevoApiEmailBackend":
+        cfg["OPTIONS"] = {
+            "api_key": brevo_api_key,
+            "api_url": brevo_api_url,
+            "timeout": timeout,
+        }
     return cfg
 
 
+_build_default_mailer = build_default_mailer
+
+BREVO_API_KEY: str = env.str("BREVO_API_KEY", default="")
+BREVO_API_URL: str = env.str("BREVO_API_URL", default="https://api.brevo.com/v3/smtp/email")
+_configured_email_backend: str = env.str("EMAIL_BACKEND", default="").strip()
+_default_email_backend: str = (
+    _configured_email_backend or "django.core.mail.backends.console.EmailBackend"
+)
+
 MAILERS = {
-    "default": _build_default_mailer(
-        backend=env.str(
-            "EMAIL_BACKEND",
-            default="django.core.mail.backends.console.EmailBackend",
-        ),
+    "default": build_default_mailer(
+        backend=_default_email_backend,
         host=env.str("EMAIL_HOST", default="smtp-relay.brevo.com"),
         port=env.int("EMAIL_PORT", default=587),
         username=env.str("EMAIL_HOST_USER", default=""),
@@ -223,6 +243,8 @@ MAILERS = {
         use_tls=env.bool("EMAIL_USE_TLS", default=True),
         use_ssl=env.bool("EMAIL_USE_SSL", default=False),
         timeout=env.int("EMAIL_TIMEOUT", default=15),
+        brevo_api_key=BREVO_API_KEY,
+        brevo_api_url=BREVO_API_URL,
     )
 }
 DEFAULT_FROM_EMAIL: str = env.str("DEFAULT_FROM_EMAIL", default="noreply@example.com")

@@ -1,15 +1,15 @@
 # Phase 10 Walkthrough — Deployment and Pilot
 
 ## What Was Built
-1. **Production Deployment Runtime & Manifest Verification:**
-   - Added [`Procfile`](../../Procfile) with automatic release `migrate` + `collectstatic --noinput` and Gunicorn WSGI startup (`gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60`).
-   - Added [`.python-version`](../../.python-version) (`3.12.10`) matching the verified local runtime.
-   - Documented production HTTPS environment variables (`CSRF_TRUSTED_ORIGINS`, `SECURE_SSL_REDIRECT`, `SCHEDULER_TOKEN`) in [`.env.example`](../../.env.example).
+1. **Production Deployment Runtime, Postgres SSL & Manifest Verification:**
+   - Added executable [`build.sh`](../../build.sh) (`pip install -r requirements.txt`, `collectstatic --noinput`, `migrate --noinput`), [`Procfile`](../../Procfile) (`gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60`), [`.python-version`](../../.python-version) (`3.12.10`), and [`.gitattributes`](../../.gitattributes) (LF line endings for `.sh` / `Procfile`).
+   - Updated [`config/settings/base.py`](../../config/settings/base.py) (`DATABASE_SSL_REQUIRE` auto-enforcing `sslmode=require` on external Postgres `DATABASE_URL` such as Neon/Supabase while leaving SQLite untouched, plus `DB_CONN_MAX_AGE`) and [`config/settings/prod.py`](../../config/settings/prod.py) (translating `*.onrender.com` -> `.onrender.com` in `ALLOWED_HOSTS`, auto-registering `RENDER_EXTERNAL_HOSTNAME` into `ALLOWED_HOSTS` & `CSRF_TRUSTED_ORIGINS`).
+   - Documented Render + Neon/Supabase + Brevo API variables in [`.env.example`](../../.env.example).
    - Fixed a production `collectstatic` blocker uncovered by automated deploy testing: removed the orphaned `//# sourceMappingURL=chart.umd.min.js.map` footer in [`static/vendor/chart.umd.min.js`](../../static/vendor/chart.umd.min.js) so WhiteNoise `CompressedManifestStaticFilesStorage` succeeds cleanly under `config.settings.prod`.
 
-2. **Optional Free-Host Cron Endpoint (`POST /notifications/cron/`):**
-   - Added `SCHEDULER_TOKEN` setting in [`config/settings/base.py`](../../config/settings/base.py) (defaults to `""`).
-   - Added `notification_cron_view` in [`notifications/views.py`](../../notifications/views.py) and route [`notifications/urls.py`](../../notifications/urls.py):
+2. **Brevo Transactional HTTP API Email Backend & Optional Free-Host Cron Endpoint:**
+   - Added [`notifications/email_backends.py`](../../notifications/email_backends.py) (`BrevoApiEmailBackend`) posting Brevo v3 JSON payloads over HTTPS (`https://api.brevo.com/v3/smtp/email` via `BREVO_API_KEY`) so reminder emails work on Render Free despite blocked outbound SMTP ports (`25`/`465`/`587`); wired into `MAILERS["default"]` (`base.py`) and auto-selected in `prod.py` when `BREVO_API_KEY` is set and `EMAIL_BACKEND` is unset.
+   - Added `SCHEDULER_TOKEN` setting in [`config/settings/base.py`](../../config/settings/base.py) (defaults to `""`) and `notification_cron_view` in [`notifications/views.py`](../../notifications/views.py) and [`notifications/urls.py`](../../notifications/urls.py):
      - Returns `404` when `SCHEDULER_TOKEN` is blank/unset (fail-closed off by default).
      - Rejects non-POST (`405`), enforces per-IP rate limiting (`10/min` -> `429`), checks `X-Scheduler-Token` or `Authorization: Bearer <token>` with `secrets.compare_digest` (`403` on mismatch), executes `notifications.services.run_scheduled_jobs()`, and returns aggregate non-PII `SchedulerRunReport` counters (`200` JSON).
 
@@ -45,7 +45,7 @@ $env:SECRET_KEY='replace-with-50plus-char-random-secret-key-0123456789abcd'; $en
 
 ## Verification Observed
 - **Lint, formatting & Django checks:** `ruff check .`, `ruff format --check .`, `manage.py check`, `makemigrations --check --dry-run`, `pre-commit run --all-files`, and `manage.py check --deploy --settings=config.settings.prod` clean with `0` issues.
-- **Test suites & package audit:** `pytest` passed cleanly (**93 passed**, including `tests/test_deploy_pilot.py` and an explicit run with `AI_ENABLED=false` and `GMAIL_ENABLED=false`); `pip-audit` reported `No known vulnerabilities found`.
+- **Test suites & package audit:** `pytest` passed cleanly (**95 passed**, including [`tests/test_deploy_pilot.py`](../../tests/test_deploy_pilot.py), [`tests/test_notifications.py`](../../tests/test_notifications.py) (`BrevoApiEmailBackend`), and an explicit run with `AI_ENABLED=false` and `GMAIL_ENABLED=false`); `pip-audit` reported `No known vulnerabilities found`.
 - **Responsive Chrome QA (`360px`, `768px`, `1280px`):** Verified `/health/` (`200 OK`), `/privacy/` (`1280x850`), seeded `/` Dashboard (`360x800` bottom tabs, `768x900` left sidebar, `1280x850` desktop), `/notifications/` (`360x800`), and `/reports/` (`1280x850` Chart.js dual charts rendering cleanly without `.map` errors) — zero console errors, zero CSP violations, and zero failed HTTP requests.
 
 ---
