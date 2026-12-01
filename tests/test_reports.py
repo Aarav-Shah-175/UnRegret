@@ -183,11 +183,14 @@ def test_monthly_report_cross_user_isolation_and_ai_phrasing() -> None:
 def test_month_end_scheduler_creates_idempotent_monthly_report_notification() -> None:
     """Scheduler triggers a monthly_report notification near month end once per month."""
     _, user = _signed_in_client("repnotif@example.com")
-    Commitment.objects.create(
+    tracked = Commitment.objects.create(
         user=user,
         merchant="TrackedPlan",
         amount=Decimal("800.00"),
         billing_cycle="monthly",
+    )
+    Commitment.objects.filter(pk=tracked.pk).update(
+        created_at=datetime(2026, 11, 1, 10, 0, tzinfo=UTC)
     )
 
     mid_month = datetime(2026, 11, 15, 14, 0, tzinfo=UTC)
