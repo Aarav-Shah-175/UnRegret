@@ -50,5 +50,5 @@ $env:SECRET_KEY='replace-with-50plus-char-random-secret-key-0123456789abcd'; $en
 
 ---
 
-## What Remains Open (Gate 10)
-- Waiting for user host/domain selection (**NEED FROM YOU**: Render vs. PythonAnywhere vs. Fly.io, live domain for HTTPS OAuth redirect URIs, and confirmation of `"continue"`) before merging `phase/10-deploy-pilot` into `main` and tagging `v1.0`.
+## Gate 10 & Live Pilot Setup
+- Gate 10 approved (`continue`): merged `phase/10-deploy-pilot` into `main`, tagged `v1.0`, and pushed to `origin`. Live deployment targets **Render Free Web Service** + **Supabase Session Pooler (`port 5432`, IPv4)** + **Brevo Transactional HTTP API** + `cron-job.org` 15-minute scheduler (awaiting user dashboard creation and live HTTPS OAuth redirect URL entry).

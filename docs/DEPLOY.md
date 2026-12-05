@@ -72,7 +72,7 @@ Pick one host below (never commit secrets into Git):
 
 ### Option A: Render Free Web Service + External PostgreSQL (Neon or Supabase)
 1. Push your repository branch (`main` or `phase/10-deploy-pilot`) to GitHub.
-2. Create a free PostgreSQL database on **Neon** or **Supabase** and copy its connection string into `DATABASE_URL` (SSL `sslmode=require` is applied automatically for PostgreSQL in `config/settings/base.py`). If using a transaction-mode connection pooler (e.g., Supabase port `6543`), optionally set `DB_CONN_MAX_AGE=0`.
+2. Create a free PostgreSQL database on **Supabase** (or Neon) and copy its connection string into `DATABASE_URL` (SSL `sslmode=require` is applied automatically for PostgreSQL in `config/settings/base.py`). On **Supabase**, choose **Connect -> Connection String -> Type: URI -> Method: Session pooler (`port 5432`)**, because Render Free only supports IPv4 outbound networking (Direct connection is IPv6-only, while Transaction pooler port `6543` conflicts with `psycopg3` prepared statements).
 3. Create a **Web Service** on Render connected to your GitHub repo:
    - **Runtime:** Python (`3.12.10` via `.python-version` and `PYTHON_VERSION=3.12.10`)
    - **Build Command:** `./build.sh` *(installs `requirements.txt`, collects WhiteNoise static assets, and runs `migrate --noinput`)*

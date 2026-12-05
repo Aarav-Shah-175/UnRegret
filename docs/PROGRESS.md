@@ -1,9 +1,9 @@
 # UnRegret Progress
 
 ## Current Status
-- **Active Phase:** Phase 10 — Deployment configuration, `DEPLOY.md`, `PILOT_CHECKLIST.md`, and pre-launch verification (awaiting Gate 10 host selection before `v1.0` tag)
-- **Active Branch:** `phase/10-deploy-pilot`
-- **Latest Tag:** `v0.9` (pushed `main`, `v0.0`–`v0.9` to `origin`)
+- **Active Phase:** Phase 10 complete (`v1.0`) — Ready for Render Free + Supabase Postgres + Brevo API live pilot deployment
+- **Active Branch:** `main`
+- **Latest Tag:** `v1.0` (pushed `main`, `v0.0`–`v1.0` to `origin`)
 
 ## Completed
 - [x] **Phase 0 (`v0.0`):** Repo setup, `.gitignore`, Python 3.12 `venv/`, split settings, app skeletons, pure-Python `engine/`, `SPEC.md`, `AGENTS.md`, Antigravity rules, CI, and baseline checks.
@@ -35,10 +35,10 @@
   - Wrote [phase-9-plan.md](./artifacts/phase-9-plan.md) and enabled strict Django 6.1 CSP (`script-src 'self'`, `htmx-config allowEval:false`), `X-Frame-Options: DENY`, `Referrer-Policy`, and production `CSRF_TRUSTED_ORIGINS` (`check --deploy` clean).
   - Implemented `config/ratelimit.py` (`RateLimitMiddleware` `429` throttling on auth & AI endpoints), public `/privacy/` disclosure page, sanitized `/settings/export.json` download, `404`/`403`/`429`/`500` error templates, `python manage.py seed_demo`, CI `pip-audit`, and Dashboard HTMX query dedupe.
   - Added [test_security_hardening.py](../../tests/test_security_hardening.py) and [test_e2e_journey.py](../../tests/test_e2e_journey.py) (`90 passed` total), verified strict CSP & seeded views in Chrome (`360px`, `768px`, `1280px`), and wrote [phase-9-walkthrough.md](./artifacts/phase-9-walkthrough.md).
-- [x] **Phase 10 (awaiting Gate 10 before `v1.0` tag):**
+- [x] **Phase 10 (`v1.0`):**
   - Wrote [phase-10-plan.md](./artifacts/phase-10-plan.md), added executable `build.sh`, `.gitattributes` (LF enforcement), `Procfile`, and `.python-version` (`3.12.10`), documented Render + Neon/Supabase + Brevo API variables in `.env.example`, and removed the orphaned `chart.umd.min.js.map` sourcemap footer so WhiteNoise `CompressedManifestStaticFilesStorage` compiles cleanly under `config.settings.prod`.
   - Added `notifications/email_backends.BrevoApiEmailBackend` (`POST https://api.brevo.com/v3/smtp/email` via `BREVO_API_KEY` for Render Free SMTP port blocks), automatic Postgres SSL (`DATABASE_SSL_REQUIRE` without affecting SQLite), `*.onrender.com` / `RENDER_EXTERNAL_HOSTNAME` host + CSRF support in `config/settings/prod.py`, and optional fail-closed `POST /notifications/cron/` (`SCHEDULER_TOKEN`).
-  - Wrote [DEPLOY.md](./DEPLOY.md) (Render Free `./build.sh` + Neon/Supabase Postgres + Brevo HTTP API + PythonAnywhere + Fly.io) and [PILOT_CHECKLIST.md](./PILOT_CHECKLIST.md) (18+ consent, Google Testing-mode limits, metrics), updated [README.md](../../README.md), added tests in [test_deploy_pilot.py](../../tests/test_deploy_pilot.py) and [test_notifications.py](../../tests/test_notifications.py), ran Chrome QA (`360px`, `768px`, `1280px`), and wrote [phase-10-walkthrough.md](./artifacts/phase-10-walkthrough.md).
+  - Wrote [DEPLOY.md](./DEPLOY.md) (Render Free `./build.sh` + Neon/Supabase Postgres + Brevo HTTP API + PythonAnywhere + Fly.io) and [PILOT_CHECKLIST.md](./PILOT_CHECKLIST.md) (18+ consent, Google Testing-mode limits, metrics), updated [README.md](../../README.md), added tests in [test_deploy_pilot.py](../../tests/test_deploy_pilot.py) and [test_notifications.py](../../tests/test_notifications.py), anchored month-end test timestamps in [test_reports.py](../../tests/test_reports.py), ran Chrome QA (`360px`, `768px`, `1280px`), and wrote [phase-10-walkthrough.md](./artifacts/phase-10-walkthrough.md).
 
 ## Next Up
-- Wait for user host choice (`NEED FROM YOU`) and `"continue"` at **Gate 10**, then merge `phase/10-deploy-pilot` into `main`, tag `v1.0`, and push to `origin`.
+- Deploy `main` (`v1.0`) to Render Free Web Service + Supabase Session Pooler + Brevo HTTP API (`docs/DEPLOY.md`) and run the 18+ pilot (`docs/PILOT_CHECKLIST.md`).
