@@ -21,12 +21,18 @@ pip install -r requirements-dev.txt
 # 3. Copy the example environment file
 Copy-Item .env.example .env
 
-# 4. Run database migrations and start the development server
+# 4. Run database migrations, optionally seed demo data, and start the server
 python manage.py migrate
+python manage.py seed_demo  # optional offline demo account (demo@unregret.local)
 python manage.py runserver
 ```
 
 Open `http://127.0.0.1:8000/` in your browser or check `http://127.0.0.1:8000/health/`.
+
+## Scheduler, Deployment & Pilot Docs
+- **Deployment Guide:** [`docs/DEPLOY.md`](docs/DEPLOY.md) (Render, PythonAnywhere, Fly.io, Postgres, WhiteNoise, Brevo SMTP, live Google OAuth URIs, and optional `POST /notifications/cron/`).
+- **Scheduler Guide:** [`docs/SCHEDULER.md`](docs/SCHEDULER.md) (`python manage.py run_scheduled_jobs` every 15 minutes).
+- **18+ Pilot Checklist:** [`docs/PILOT_CHECKLIST.md`](docs/PILOT_CHECKLIST.md) (consent, Google Testing-mode limits, and pilot metrics).
 
 ## Quality Checks
 

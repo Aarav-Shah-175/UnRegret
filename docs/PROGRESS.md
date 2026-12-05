@@ -1,9 +1,9 @@
 # UnRegret Progress
 
 ## Current Status
-- **Active Phase:** Phase 9 — Security hardening, CSP, rate limiting, privacy & JSON export, demo seeding, and E2E QA (awaiting Gate 9 review)
-- **Active Branch:** `phase/9-hardening`
-- **Latest Tag:** `v0.8` (pushed `main`, `v0.0`–`v0.8` to `origin`)
+- **Active Phase:** Phase 10 complete (`v1.0`) — Ready for Render Free + Supabase Postgres + Brevo API live pilot deployment
+- **Active Branch:** `main`
+- **Latest Tag:** `v1.0` (pushed `main`, `v0.0`–`v1.0` to `origin`)
 
 ## Completed
 - [x] **Phase 0 (`v0.0`):** Repo setup, `.gitignore`, Python 3.12 `venv/`, split settings, app skeletons, pure-Python `engine/`, `SPEC.md`, `AGENTS.md`, Antigravity rules, CI, and baseline checks.
@@ -31,11 +31,14 @@
   - Wrote [phase-8-plan.md](./artifacts/phase-8-plan.md), built calendar-month report aggregation, `MonthlyReview` persistence, formula-safe CSV export (`render_monthly_report_csv`), and buddy month-end summary (`ai.gateway.phrase_note()`).
   - Implemented `/reports/` & `/reports/export.csv` (`reports/views.py`, `reports/urls.py`), wired signed-in **Report** navigation cleanly, made `static/js/charts.js` currency labels dynamic, and hooked month-end `MONTHLY_REPORT` alerts into `run_scheduled_jobs`.
   - Added 4 test suites (`tests/test_reports.py`), ran full Chrome responsive QA (`360px`, `768px`, `1280px`) verifying Chart.js rendering + live stepper save, and wrote [phase-8-walkthrough.md](./artifacts/phase-8-walkthrough.md).
-- [x] **Phase 9:**
+- [x] **Phase 9 (`v0.9`):**
   - Wrote [phase-9-plan.md](./artifacts/phase-9-plan.md) and enabled strict Django 6.1 CSP (`script-src 'self'`, `htmx-config allowEval:false`), `X-Frame-Options: DENY`, `Referrer-Policy`, and production `CSRF_TRUSTED_ORIGINS` (`check --deploy` clean).
   - Implemented `config/ratelimit.py` (`RateLimitMiddleware` `429` throttling on auth & AI endpoints), public `/privacy/` disclosure page, sanitized `/settings/export.json` download, `404`/`403`/`429`/`500` error templates, `python manage.py seed_demo`, CI `pip-audit`, and Dashboard HTMX query dedupe.
   - Added [test_security_hardening.py](../../tests/test_security_hardening.py) and [test_e2e_journey.py](../../tests/test_e2e_journey.py) (`90 passed` total), verified strict CSP & seeded views in Chrome (`360px`, `768px`, `1280px`), and wrote [phase-9-walkthrough.md](./artifacts/phase-9-walkthrough.md).
+- [x] **Phase 10 (`v1.0`):**
+  - Wrote [phase-10-plan.md](./artifacts/phase-10-plan.md), added executable `build.sh`, `.gitattributes` (LF enforcement), `Procfile`, and `.python-version` (`3.12.10`), documented Render + Neon/Supabase + Brevo API variables in `.env.example`, and removed the orphaned `chart.umd.min.js.map` sourcemap footer so WhiteNoise `CompressedManifestStaticFilesStorage` compiles cleanly under `config.settings.prod`.
+  - Added `notifications/email_backends.BrevoApiEmailBackend` (`POST https://api.brevo.com/v3/smtp/email` via `BREVO_API_KEY` for Render Free SMTP port blocks), automatic Postgres SSL (`DATABASE_SSL_REQUIRE` without affecting SQLite), `*.onrender.com` / `RENDER_EXTERNAL_HOSTNAME` host + CSRF support in `config/settings/prod.py`, and optional fail-closed `POST /notifications/cron/` (`SCHEDULER_TOKEN`).
+  - Wrote [DEPLOY.md](./DEPLOY.md) (Render Free `./build.sh` + Neon/Supabase Postgres + Brevo HTTP API + PythonAnywhere + Fly.io) and [PILOT_CHECKLIST.md](./PILOT_CHECKLIST.md) (18+ consent, Google Testing-mode limits, metrics), updated [README.md](../../README.md), added tests in [test_deploy_pilot.py](../../tests/test_deploy_pilot.py) and [test_notifications.py](../../tests/test_notifications.py), anchored month-end test timestamps in [test_reports.py](../../tests/test_reports.py), ran Chrome QA (`360px`, `768px`, `1280px`), and wrote [phase-10-walkthrough.md](./artifacts/phase-10-walkthrough.md).
 
 ## Next Up
-- Merge `phase/9-hardening` into `main`, tag `v0.9`, and push to `origin` once Gate 9 is approved.
-- **Phase 10:** Deployment & pilot (`NEED FROM YOU` host selection, `docs/DEPLOY.md`, `docs/PILOT_CHECKLIST.md`, live production checklist, and `v1.0`).
+- Deploy `main` (`v1.0`) to Render Free Web Service + Supabase Session Pooler + Brevo HTTP API (`docs/DEPLOY.md`) and run the 18+ pilot (`docs/PILOT_CHECKLIST.md`).

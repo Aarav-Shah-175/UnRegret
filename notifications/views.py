@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+import secrets
+from dataclasses import asdict
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from accounts.services import get_or_create_profile
+from config.ratelimit import allow_rate_limited_request, client_ip_key
 from notifications.services import (
     get_unread_notification_count,
     list_user_notifications,
     mark_all_notifications_read,
     mark_notification_read,
+    run_scheduled_jobs,
 )
 
 
@@ -67,3 +73,46 @@ def notification_mark_all_read_view(request: HttpRequest) -> HttpResponse:
     else:
         messages.info(request, "All caught up — no unread notifications left.")
     return redirect("notifications:inbox")
+
+
+def _extract_scheduler_token(request: HttpRequest) -> str:
+    """Read token from X-Scheduler-Token or Authorization: Bearer header."""
+    header_token = request.headers.get("X-Scheduler-Token", "").strip()
+    if header_token:
+        return header_token
+    auth_header = request.headers.get("Authorization", "").strip()
+    if auth_header.lower().startswith("bearer "):
+        return auth_header[7:].strip()
+    return ""
+
+
+@csrf_exempt
+@require_POST
+def notification_cron_view(request: HttpRequest) -> HttpResponse:
+    """Optional token-authenticated webhook triggering run_scheduled_jobs on free hosts."""
+    expected_token = str(getattr(settings, "SCHEDULER_TOKEN", "") or "").strip()
+    if not expected_token:
+        return HttpResponse(status=404)
+
+    allowed, retry_after = allow_rate_limited_request(
+        "cron",
+        f"ip:{client_ip_key(request)}",
+        limit=10,
+    )
+    if not allowed:
+        response = JsonResponse(
+            {"detail": "Too many scheduler requests. Please wait a minute."},
+            status=429,
+        )
+        response["Retry-After"] = str(retry_after)
+        return response
+
+    provided_token = _extract_scheduler_token(request)
+    if not provided_token or not secrets.compare_digest(
+        provided_token.encode("utf-8"),
+        expected_token.encode("utf-8"),
+    ):
+        return JsonResponse({"detail": "Invalid scheduler token."}, status=403)
+
+    report = run_scheduled_jobs()
+    return JsonResponse({"status": "ok", **asdict(report)})
