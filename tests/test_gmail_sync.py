@@ -100,7 +100,7 @@ def test_gmail_requires_flag_and_adult_confirmation() -> None:
     ):
         assert under18_client.post("/gmail/start/").status_code == 302
         connect_html = under18_client.get("/gmail/connect/").content.decode("utf-8")
-        assert "GMAIL_ENABLED=false" in connect_html
+        assert "Optional Gmail sync is unavailable right now." in connect_html
 
     with override_settings(
         GMAIL_ENABLED=True,

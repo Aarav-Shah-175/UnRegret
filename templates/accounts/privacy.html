@@ -35,7 +35,7 @@
           <li><strong>Read-only permission:</strong> requests only <code>https://www.googleapis.com/auth/gmail.readonly</code> to search bills, invoices, receipts, and renewals.</li>
           <li><strong>Never modifies email:</strong> never sends, replies, labels, deletes, or edits any message.</li>
           <li><strong>No raw bodies saved:</strong> email text is processed in memory and discarded immediately — storing only sender domain, message ID, extracted fields, and a redacted &le;200-character snippet.</li>
-          <li><strong>Encrypted credentials:</strong> refresh tokens are Fernet-encrypted at rest (<code>FERNET_KEY</code>) and never included in exports.</li>
+          <li><strong>Encrypted credentials:</strong> refresh tokens are Fernet-encrypted at rest and never included in exports.</li>
           <li><strong>Google Limited Use:</strong> Gmail data powers your personal tracker only — never for advertising, never for AI model training, and humans do not read your email.</li>
         </ul>
       </section>
@@ -48,7 +48,7 @@
         <ul>
           <li><strong>Automatic PII stripping:</strong> email addresses, phone numbers, UPI handles, card/account numbers, and street addresses are scrubbed before any external AI call.</li>
           <li><strong>Untrusted text defense:</strong> pasted receipts and email snippets are wrapped as untrusted data with zero tools and strict schema checks.</li>
-          <li><strong>Works offline:</strong> turning off <code>AI_ENABLED</code> falls back to deterministic rules and templates everywhere.</li>
+          <li><strong>Works offline:</strong> even without AI assistance, {{ app_name }} falls back to deterministic rules and templates everywhere.</li>
           <li><strong>Guidance only:</strong> {{ app_name }} does not give financial, tax, or legal advice.</li>
         </ul>
       </section>

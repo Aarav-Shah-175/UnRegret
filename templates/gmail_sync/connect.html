@@ -22,7 +22,7 @@
           <h2 id="gmail-status-heading">Current status</h2>
           <p class="hint" style="margin-block-end: 0;">
             {% if not gmail_enabled %}
-              Optional Gmail sync is turned off (<code>GMAIL_ENABLED=false</code>).
+              Optional Gmail sync is unavailable right now.
             {% elif not profile.can_connect_gmail %}
               Manual-entry mode only because 18+ confirmation is not checked in <a href="{% url 'accounts:settings' %}">Settings</a>.
             {% elif connection and connection.status == "connected" %}
@@ -41,7 +41,7 @@
           {% include "partials/icon.html" with name="mail" size=15 %}
           <span>
             {% if not gmail_enabled %}
-              Off (GMAIL_ENABLED=false)
+              Off
             {% elif not profile.can_connect_gmail %}
               18+ required
             {% elif connection and connection.status == "connected" %}

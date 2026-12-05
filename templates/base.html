@@ -46,7 +46,6 @@
               <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
             </form>
           {% else %}
-            <a class="btn btn-secondary btn-sm" href="{% url 'skin_dashboard' %}">Demo skin</a>
             <a class="btn btn-primary btn-sm" href="{% url 'accounts:login' %}">Sign in</a>
           {% endif %}
         </div>
@@ -65,43 +64,51 @@
             <span>Home</span>
           </a>
         </li>
-        <li>
-          <a class="nav-link" href="{% if request.user.is_authenticated %}{% url 'ledger:list' %}{% else %}{% url 'skin_ledger' %}{% endif %}" {% if active_nav == "ledger" %}aria-current="page"{% endif %}>
-            {% include "partials/icon.html" with name="ledger" size=20 %}
-            <span>Ledger</span>
-          </a>
-        </li>
-        <li>
-          <a class="nav-link" href="{% if request.user.is_authenticated %}{% url 'ai:queue' %}{% else %}{% url 'skin_queue' %}{% endif %}" {% if active_nav == "queue" %}aria-current="page"{% endif %}>
-            {% include "partials/icon.html" with name="inbox" size=20 %}
-            <span>Check</span>
-          </a>
-        </li>
-        <li>
-          <a class="nav-link" href="{% if request.user.is_authenticated %}{% url 'ledger:allocation' %}{% else %}{% url 'skin_allocation' %}{% endif %}" {% if active_nav == "allocation" %}aria-current="page"{% endif %}>
-            {% include "partials/icon.html" with name="sliders" size=20 %}
-            <span>Budget</span>
-          </a>
-        </li>
-        <li>
-          <a class="nav-link" href="{% if request.user.is_authenticated %}{% url 'reports:monthly' %}{% else %}{% url 'skin_report' %}{% endif %}" {% if active_nav == "report" %}aria-current="page"{% endif %}>
-            {% include "partials/icon.html" with name="report" size=20 %}
-            <span>Report</span>
-          </a>
-        </li>
-        <li class="nav-item-desktop-only">
-          {% if request.user.is_authenticated %}
+        {% if request.user.is_authenticated %}
+          <li>
+            <a class="nav-link" href="{% url 'ledger:list' %}" {% if active_nav == "ledger" %}aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="ledger" size=20 %}
+              <span>Ledger</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" href="{% url 'ai:queue' %}" {% if active_nav == "queue" %}aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="inbox" size=20 %}
+              <span>Check</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" href="{% url 'ledger:allocation' %}" {% if active_nav == "allocation" %}aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="sliders" size=20 %}
+              <span>Budget</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" href="{% url 'reports:monthly' %}" {% if active_nav == "report" %}aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="report" size=20 %}
+              <span>Report</span>
+            </a>
+          </li>
+          <li class="nav-item-desktop-only">
             <a class="nav-link" href="{% url 'accounts:settings' %}" {% if active_nav == "settings" %}aria-current="page"{% endif %}>
               {% include "partials/icon.html" with name="settings" size=20 %}
               <span>Settings</span>
             </a>
-          {% else %}
-            <a class="nav-link" href="{% url 'skin_settings' %}" {% if active_nav == "settings" %}aria-current="page"{% endif %}>
-              {% include "partials/icon.html" with name="settings" size=20 %}
-              <span>Settings</span>
+          </li>
+        {% else %}
+          <li>
+            <a class="nav-link" href="{% url 'accounts:privacy' %}" {% if active_nav == "settings" %}aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="shield" size=20 %}
+              <span>Privacy</span>
             </a>
-          {% endif %}
-        </li>
+          </li>
+          <li>
+            <a class="nav-link" href="{% url 'accounts:login' %}">
+              {% include "partials/icon.html" with name="arrow-right" size=20 %}
+              <span>Sign in</span>
+            </a>
+          </li>
+        {% endif %}
       </ul>
     </nav>
 
@@ -123,8 +130,6 @@
         <span>Guidance only — {{ app_name }} does not provide financial, legal, or professional advice.</span>
         <span>
           <a href="{% url 'accounts:privacy' %}">Privacy &amp; Data</a>
-          · AI: {% if AI_ENABLED %}On{% else %}Off (templates){% endif %}
-          · Gmail: {% if GMAIL_ENABLED %}On{% else %}Off (manual){% endif %}
         </span>
       </div>
     </footer>

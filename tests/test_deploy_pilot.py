@@ -233,3 +233,70 @@ def test_notification_cron_endpoint_security_and_execution(client, monkeypatch) 
             assert "Retry-After" in throttled
     finally:
         cache.clear()
+
+
+@pytest.mark.django_db
+def test_production_ui_omits_demo_and_flag_badges(client) -> None:
+    """User-facing views omit Demo skin links, footer AI/Gmail status, and env names."""
+    banned_tokens = (
+        "Demo skin",
+        "Explore sample demo",
+        "AI: On",
+        "AI: Off",
+        "Gmail: On",
+        "Gmail: Off",
+        "AI assist on",
+        "Offline rules mode",
+        "Fill sample receipt",
+        "GMAIL_ENABLED",
+        "AI_ENABLED",
+        "FERNET_KEY",
+        "/skin/",
+    )
+
+    with override_settings(AI_ENABLED=True, GMAIL_ENABLED=True):
+        for path in ("/", "/accounts/login/", "/privacy/"):
+            html = client.get(path).content.decode("utf-8")
+            for token in banned_tokens:
+                assert token not in html, f"Unexpected {token!r} on {path}"
+
+        with override_settings(DEBUG=True):
+            assert (
+                client.post("/accounts/dev-login/", {"email": "ui-clean@example.com"}).status_code
+                == 302
+            )
+
+        for path in ("/", "/check/", "/settings/", "/gmail/connect/"):
+            html = client.get(path).content.decode("utf-8")
+            for token in banned_tokens:
+                assert token not in html, f"Unexpected {token!r} on {path}"
+
+    # Verify /skin/* routes are unmounted in production (DEBUG=False)
+    env = os.environ.copy()
+    env.update(
+        {
+            "DJANGO_SETTINGS_MODULE": "config.settings.prod",
+            "SECRET_KEY": ("prod-skin-gate-check-key-0123456789abcdefghijklmnopqrstuvwxyz"),
+            "ALLOWED_HOSTS": "pilot.example.com",
+        }
+    )
+    script = (
+        "import django; django.setup(); "
+        "from django.urls import reverse, NoReverseMatch; "
+        "import pytest; "
+        "raised = False\n"
+        "try:\n"
+        "    reverse('skin_dashboard')\n"
+        "except NoReverseMatch:\n"
+        "    raised = True\n"
+        "assert raised"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", script],
+        cwd=BASE_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, f"stdout={result.stdout}\nstderr={result.stderr}"
