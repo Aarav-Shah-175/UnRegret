@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.services import get_or_create_profile
@@ -112,6 +113,7 @@ def commitment_add_view(request: HttpRequest) -> HttpResponse:
                 "billing_cycle": Commitment.BillingCycle.MONTHLY,
                 "status": Commitment.Status.ACTIVE,
                 "personal_or_business": Commitment.ScopeTag.PERSONAL,
+                "cycle_start": timezone.localdate(),
             },
             show_scope_tag=show_scope_tag,
         )

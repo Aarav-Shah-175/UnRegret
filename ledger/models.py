@@ -52,6 +52,7 @@ class Commitment(models.Model):
     )
     next_due = models.DateField(null=True, blank=True)
     cancel_deadline = models.DateField(null=True, blank=True)
+    cycle_start = models.DateField(null=True, blank=True)
     source = models.CharField(max_length=16, choices=Source.choices, default=Source.MANUAL)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
     personal_or_business = models.CharField(

@@ -230,6 +230,7 @@ def export_user_data_payload(user: AbstractBaseUser) -> dict[str, object]:
                 "cancel_deadline": (
                     item.cancel_deadline.isoformat() if item.cancel_deadline else None
                 ),
+                "cycle_start": item.cycle_start.isoformat() if item.cycle_start else None,
                 "source": item.source,
                 "status": item.status,
                 "personal_or_business": item.personal_or_business,

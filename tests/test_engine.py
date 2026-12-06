@@ -9,8 +9,12 @@ from engine import (
     EngineThresholds,
     RoleConfig,
     compute_cost_per_use,
+    compute_cycle_progress,
     compute_optimism_multiplier,
+    compute_paced_cost_per_use,
+    compute_paced_utilization,
     compute_utilization,
+    compute_worth_score,
     evaluate_regret_window,
     get_role_config,
     has_sufficient_pattern_data,
@@ -192,3 +196,63 @@ def test_get_role_config_thresholds_and_configurable_overrides() -> None:
     # Verify core math stays identical regardless of role.
     assert compute_utilization(4, 10) == 0.4
     assert compute_cost_per_use(Decimal("500.00"), 4) == Decimal("125.00")
+
+
+def test_compute_cycle_progress_and_day_paced_scoring() -> None:
+    """Day-paced utilization and projected cost per use score early vs mid-cycle fairly."""
+    today = date(2026, 12, 5)
+
+    # 1. cycle_start takes priority, wraps modulo cycle length, and falls back to next_due/created
+    day5 = compute_cycle_progress("monthly", today, cycle_start=date(2026, 12, 1))
+    assert day5 is not None
+    assert (day5.cycle_day, day5.cycle_length) == (5, 30)
+
+    wrapped = compute_cycle_progress("monthly", today, cycle_start=date(2026, 10, 1))
+    assert wrapped is not None
+    assert wrapped.cycle_day == 6
+
+    from_due = compute_cycle_progress(
+        "monthly",
+        today,
+        next_due=today + timedelta(days=25),
+        created_date=today,
+    )
+    assert from_due is not None
+    assert from_due.cycle_day == 5
+
+    from_created = compute_cycle_progress("monthly", today, created_date=date(2026, 12, 1))
+    assert from_created is not None
+    assert from_created.cycle_day == 5
+
+    weekly = compute_cycle_progress("weekly", today, cycle_start=date(2026, 12, 3))
+    assert weekly is not None
+    assert (weekly.cycle_day, weekly.cycle_length) == (3, 7)
+
+    assert compute_cycle_progress("one_time", today, cycle_start=date(2026, 12, 1)) is None
+
+    # 2. Same 4 logged uses on a 20/mo plan: Day 5 is ahead of pace; Day 15 is behind pace
+    day5_pace = compute_paced_utilization(4, 20, cycle_day=5, cycle_length=30)
+    day15_pace = compute_paced_utilization(4, 20, cycle_day=15, cycle_length=30)
+    assert day5_pace == pytest.approx(1.2)
+    assert day15_pace == pytest.approx(0.4)
+
+    # Relative to promise: 4 uses on Day 15 with an 8/mo goal is right on 100% pace
+    smaller_goal_pace = compute_paced_utilization(4, 8, cycle_day=15, cycle_length=30)
+    assert smaller_goal_pace == pytest.approx(1.0)
+
+    # Day 1 zero-use protection when less than 1 full use is expected so far
+    assert compute_paced_utilization(0, 20, cycle_day=1, cycle_length=30) is None
+    assert compute_paced_utilization(0, 30, cycle_day=1, cycle_length=30) == 0.0
+
+    # 3. Projected cost per use uses 3-day floor and scales into worth scoring
+    day1_cpu = compute_paced_cost_per_use(Decimal("1000.00"), 1, cycle_day=1, cycle_length=30)
+    day5_cpu = compute_paced_cost_per_use(Decimal("1000.00"), 4, cycle_day=5, cycle_length=30)
+    day15_cpu = compute_paced_cost_per_use(Decimal("1000.00"), 4, cycle_day=15, cycle_length=30)
+    assert day1_cpu == Decimal("100.00")
+    assert day5_cpu == Decimal("41.67")
+    assert day15_cpu == Decimal("125.00")
+
+    day5_worth = compute_worth_score(day5_pace, day5_cpu, actual_uses=4)
+    day15_worth = compute_worth_score(day15_pace, day15_cpu, actual_uses=4)
+    assert day5_worth.verdict == "worth_it"
+    assert day5_worth.worth_score > day15_worth.worth_score

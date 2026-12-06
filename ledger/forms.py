@@ -21,6 +21,7 @@ class CommitmentForm(forms.ModelForm):
             "billing_cycle",
             "next_due",
             "cancel_deadline",
+            "cycle_start",
             "status",
             "personal_or_business",
             "cancel_url",
@@ -33,6 +34,7 @@ class CommitmentForm(forms.ModelForm):
             "billing_cycle": "Billing cycle",
             "next_due": "Next payment date",
             "cancel_deadline": "Last day to cancel / return",
+            "cycle_start": "Cycle / subscription start date (optional)",
             "status": "Current status",
             "personal_or_business": "Personal or business?",
             "cancel_url": "Cancellation or manage page (optional)",
@@ -43,6 +45,9 @@ class CommitmentForm(forms.ModelForm):
             "amount": "What you actually get charged for one cycle.",
             "next_due": "Optional — used to show your 30-day upcoming payments timeline.",
             "cancel_deadline": "Optional — triggers calm alerts 30, 14, 7, and 1 day before.",
+            "cycle_start": (
+                "Used to score pace fairly by day of cycle (defaults to today when adding)."
+            ),
             "personal_or_business": "Helps keep personal and work expenses cleanly separated.",
             "cancel_url": "Save a link to find the cancel button fast later.",
         }
@@ -79,6 +84,10 @@ class CommitmentForm(forms.ModelForm):
                 attrs={"type": "date", "class": "input"},
             ),
             "cancel_deadline": forms.DateInput(
+                format="%Y-%m-%d",
+                attrs={"type": "date", "class": "input"},
+            ),
+            "cycle_start": forms.DateInput(
                 format="%Y-%m-%d",
                 attrs={"type": "date", "class": "input"},
             ),

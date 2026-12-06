@@ -2,7 +2,12 @@
   <div class="meta-row">
     <div>
       <h2 id="worth-heading">Worth score: {{ summary.worth.worth_score|floatformat:2 }}</h2>
-      <p class="hint" style="margin-block-end: 0;">{{ summary.worth.explanation }}</p>
+      <p class="hint" style="margin-block-end: 0;">
+        {{ summary.worth.explanation }}
+        {% if summary.cycle_label %}
+          ({{ summary.cycle_label }}{% if summary.paced_utilization_pct is not None %} · {{ summary.paced_utilization_pct }}% pace{% endif %})
+        {% endif %}
+      </p>
     </div>
     <span class="badge {% if summary.worth.verdict_tone == 'good' %}badge-good{% elif summary.worth.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
       {% if summary.worth.verdict_tone == 'good' %}
@@ -17,7 +22,7 @@
   </div>
 
   {% if rating_status %}
-    <p class="status-banner" role="status" aria-live="polite" style="margin-block-start: 0.75rem;">{{ rating_status }}</p>
+    <p class="status-banner" role="status" aria-live="polite" data-auto-dismiss="4000" style="margin-block-start: 0.75rem;">{{ rating_status }}</p>
   {% endif %}
 
   <form

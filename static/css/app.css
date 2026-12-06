@@ -1056,6 +1056,10 @@ input[type="range"].flat-range::-moz-range-thumb {
   font-weight: 500;
 }
 
+.status-banner[hidden] {
+  display: none;
+}
+
 /* Forced colors (High Contrast mode) */
 @media (forced-colors: active) {
   .nav-link[aria-current="page"],

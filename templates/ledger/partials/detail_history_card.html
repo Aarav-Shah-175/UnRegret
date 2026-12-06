@@ -7,6 +7,12 @@
   </div>
 
   <ul class="plain-list">
+    {% if commitment.billing_cycle != "one_time" %}
+      <li class="meta-row">
+        <span>Cycle start</span>
+        <strong>{% if commitment.cycle_start %}{{ commitment.cycle_start|date:"M d, Y" }}{% else %}Auto{% endif %}{% if summary.cycle_label %} ({{ summary.cycle_label }}){% endif %}</strong>
+      </li>
+    {% endif %}
     <li class="meta-row">
       <span>Next payment date</span>
       <strong>{% if commitment.next_due %}{{ commitment.next_due|date:"M d, Y" }}{% else %}Not set{% endif %}</strong>
@@ -22,37 +28,39 @@
   </ul>
 
   {% if history_feedback_message %}
-    <p class="status-banner" role="status" aria-live="polite" style="margin-block-start: 0.75rem;">{{ history_feedback_message }}</p>
+    <p class="status-banner" role="status" aria-live="polite" data-auto-dismiss="4000" style="margin-block-start: 0.75rem;">{{ history_feedback_message }}</p>
   {% endif %}
 
   {% if recent_events %}
-    <h3 style="margin-block-start: 1rem;">Recent check-ins</h3>
-    <ul class="plain-list">
-      {% for ev in recent_events %}
-        <li class="meta-row">
-          <span>{{ ev.date|date:"M d, Y" }}</span>
-          <div class="history-event-actions">
-            <span class="badge badge-good">+{{ ev.count }} use{% if ev.count != 1 %}s{% endif %}</span>
-            <form
-              method="post"
-              action="{% url 'ledger:delete_usage_event' commitment.pk ev.pk %}"
-              hx-post="{% url 'ledger:delete_usage_event' commitment.pk ev.pk %}"
-              hx-target="#detail-history-card"
-              hx-swap="outerHTML"
-            >
-              {% csrf_token %}
-              <button
-                type="submit"
-                class="btn-inline-undo"
-                aria-label="Undo {{ ev.count }} use{% if ev.count != 1 %}s{% endif %} from {{ ev.date|date:'M d, Y' }}"
+    <details class="checkin-more" style="margin-block-start: 0.75rem;">
+      <summary>Recent check-ins ({{ recent_events|length }})</summary>
+      <ul class="plain-list" style="margin-block-start: 0.5rem;">
+        {% for ev in recent_events %}
+          <li class="meta-row">
+            <span>{{ ev.date|date:"M d, Y" }}</span>
+            <div class="history-event-actions">
+              <span class="badge badge-good">+{{ ev.count }} use{% if ev.count != 1 %}s{% endif %}</span>
+              <form
+                method="post"
+                action="{% url 'ledger:delete_usage_event' commitment.pk ev.pk %}"
+                hx-post="{% url 'ledger:delete_usage_event' commitment.pk ev.pk %}"
+                hx-target="#detail-history-card"
+                hx-swap="outerHTML"
               >
-                Undo
-              </button>
-            </form>
-          </div>
-        </li>
-      {% endfor %}
-    </ul>
+                {% csrf_token %}
+                <button
+                  type="submit"
+                  class="btn-inline-undo"
+                  aria-label="Undo {{ ev.count }} use{% if ev.count != 1 %}s{% endif %} from {{ ev.date|date:'M d, Y' }}"
+                >
+                  Undo
+                </button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
   {% else %}
     <p class="hint" style="margin-block-start: 0.75rem; margin-block-end: 0;">
       No uses logged yet. Tap <strong>Yes (+1)</strong> above whenever you use {{ commitment.merchant }}.

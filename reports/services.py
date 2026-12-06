@@ -28,7 +28,10 @@ from engine import (
     WorthResult,
     compute_budget_allocation,
     compute_cost_per_use,
+    compute_cycle_progress,
     compute_optimism_multiplier,
+    compute_paced_cost_per_use,
+    compute_paced_utilization,
     compute_utilization,
     compute_worth_score,
     get_role_config,
@@ -163,6 +166,7 @@ def build_monthly_report(
     ref_day = today or timezone.localdate()
     start_day, end_day = _month_bounds(month_start or ref_day.replace(day=1))
     current_month_start = ref_day.replace(day=1)
+    is_current_month = start_day == current_month_start
     eval_day = min(end_day, ref_day) if start_day <= current_month_start else end_day
 
     profile = get_or_create_profile(user)
@@ -205,7 +209,12 @@ def build_monthly_report(
     ]
 
     # Reuse ledger summaries for peer cost-per-use category baselines and preferences.
-    baseline_summaries = summarize_commitments(all_confirmed, profile=profile, today=eval_day)
+    baseline_summaries = summarize_commitments(
+        all_confirmed,
+        profile=profile,
+        today=eval_day,
+        pace_by_cycle=is_current_month,
+    )
     baseline_by_id = {s.commitment.pk: s for s in baseline_summaries}
     pref_weights = {
         w.commitment_id: w.weight
@@ -237,11 +246,46 @@ def build_monthly_report(
             actual_uses = logged_uses
 
         utilization = compute_utilization(actual_uses, promised)
-        ratios_for_optimism.append(utilization)
         util_pct = round(utilization * 100) if utilization is not None else None
         cost_per_use = compute_cost_per_use(item.amount, actual_uses)
         monthly_eq = normalize_monthly_cost(item.amount, item.billing_cycle)
         item_cost = monthly_eq if monthly_eq > Decimal("0.00") else item.amount
+
+        cycle_progress = (
+            compute_cycle_progress(
+                item.billing_cycle,
+                eval_day,
+                cycle_start=item.cycle_start,
+                next_due=item.next_due,
+                created_date=timezone.localtime(item.created_at).date()
+                if item.created_at
+                else None,
+            )
+            if (is_current_month and not saved_completed)
+            else None
+        )
+        if cycle_progress is not None:
+            paced_utilization = compute_paced_utilization(
+                actual_uses,
+                promised,
+                cycle_day=cycle_progress.cycle_day,
+                cycle_length=cycle_progress.cycle_length,
+            )
+            paced_cpu = compute_paced_cost_per_use(
+                item.amount,
+                actual_uses,
+                cycle_day=cycle_progress.cycle_day,
+                cycle_length=cycle_progress.cycle_length,
+            )
+            cycle_label: str | None = (
+                f"Day {cycle_progress.cycle_day} of {cycle_progress.cycle_length}"
+            )
+        else:
+            paced_utilization = utilization
+            paced_cpu = cost_per_use
+            cycle_label = None
+
+        ratios_for_optimism.append(paced_utilization)
 
         if item.status != Commitment.Status.CANCELLED:
             total_spent += monthly_eq
@@ -254,7 +298,7 @@ def build_monthly_report(
         )
         pref_w = pref_weights.get(item.pk, base_summary.preference_weight if base_summary else 3)
         peer_costs = [
-            s.cost_per_use
+            (s.paced_cost_per_use if cycle_progress is not None else s.cost_per_use)
             for s in baseline_summaries
             if s.commitment.pk != item.pk
             and s.commitment.category.strip().lower() == item.category.strip().lower()
@@ -262,8 +306,8 @@ def build_monthly_report(
         ]
 
         worth = compute_worth_score(
-            utilization,
-            cost_per_use,
+            paced_utilization,
+            paced_cpu,
             category_history_costs=peer_costs,
             currency=item.currency,
             user_rating=rating,
@@ -280,7 +324,7 @@ def build_monthly_report(
             else "No cancel deadline set"
         )
         recommendation = recommend_renewal_action(
-            utilization,
+            paced_utilization,
             worth.worth_score,
             role_config=role_config,
             days_to_deadline=days_to_deadline,
@@ -288,6 +332,7 @@ def build_monthly_report(
             actual_uses=actual_uses,
             cancel_deadline_label=cancel_label,
             merchant=item.merchant,
+            cycle_day_label=cycle_label,
         )
 
         if (

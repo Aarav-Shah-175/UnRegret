@@ -9,6 +9,7 @@ from django.test import Client, override_settings
 from django.utils import timezone
 
 from accounts.models import UserProfile
+from accounts.services import export_user_data_payload
 from ledger.models import Commitment, PromisePlan, UsageEvent
 from notifications.models import PromptLog
 
@@ -227,6 +228,7 @@ def test_student_and_business_role_ui_differences(client: Client) -> None:
         merchant="DesignSuite",
         amount=Decimal("900.00"),
         billing_cycle="monthly",
+        cycle_start=timezone.localdate() - timedelta(days=29),
     )
     PromisePlan.objects.create(commitment=stud_item, promised_uses_per_month=10)
     UsageEvent.objects.create(commitment=stud_item, date=timezone.localdate(), count=4)
@@ -451,3 +453,103 @@ def test_ledger_minus_subtract_and_undo_event_with_isolation(client: Client) -> 
     )
     assert redir.status_code == 302
     assert redir.url == "/ledger/"
+
+
+@pytest.mark.django_db
+def test_day_paced_worthiness_cycle_start_collapsed_history_and_auto_dismiss(
+    client: Client,
+) -> None:
+    """Cycle start drives Day pace while keeping monthly bar, collapsible history & dismiss."""
+    profile = _dev_login(client, "daypace@example.com")
+    today = timezone.localdate()
+    day5_start = today - timedelta(days=4)
+    day15_start = today - timedelta(days=14)
+
+    add_get = client.get("/ledger/add/").content.decode("utf-8")
+    assert 'name="cycle_start"' in add_get
+    assert today.isoformat() in add_get
+
+    create_resp = client.post(
+        "/ledger/add/",
+        {
+            "merchant": "PaceGym",
+            "category": "Fitness",
+            "amount": "1200.00",
+            "currency": "INR",
+            "billing_cycle": "monthly",
+            "cycle_start": day5_start.isoformat(),
+            "status": "active",
+            "personal_or_business": "personal",
+        },
+    )
+    assert create_resp.status_code == 302
+    item = Commitment.objects.get(user=profile.user, merchant="PaceGym")
+    assert item.cycle_start == day5_start
+
+    # Export includes cycle_start ISO string
+    exported = export_user_data_payload(profile.user)
+    assert exported["commitments"][0]["cycle_start"] == day5_start.isoformat()
+
+    # Goal 20/mo, 4 logged uses on Day 5 -> 120% pace (Worth it), while monthly bar stays 20%
+    PromisePlan.objects.create(commitment=item, promised_uses_per_month=20)
+    UsageEvent.objects.create(commitment=item, date=today, count=4)
+
+    day5_ledger = client.get("/ledger/").content.decode("utf-8")
+    assert "Worth it" in day5_ledger
+    assert "Day 5 of 30" in day5_ledger
+    assert "120% pace" in day5_ledger
+    assert "4</strong> of 20 planned days" in day5_ledger
+    assert "<strong>20%</strong>" in day5_ledger
+    assert "inline-size: 20%;" in day5_ledger
+
+    # Shift cycle_start to 14 days ago (Day 15 of 30) with same 4 uses -> 40% pace (not Worth it)
+    edit_resp = client.post(
+        f"/ledger/{item.pk}/edit/",
+        {
+            "merchant": "PaceGym",
+            "category": "Fitness",
+            "amount": "1200.00",
+            "currency": "INR",
+            "billing_cycle": "monthly",
+            "cycle_start": day15_start.isoformat(),
+            "status": "active",
+            "personal_or_business": "personal",
+        },
+    )
+    assert edit_resp.status_code == 302
+    item.refresh_from_db()
+    assert item.cycle_start == day15_start
+
+    day15_ledger = client.get("/ledger/").content.decode("utf-8")
+    assert "Day 15 of 30" in day15_ledger
+    assert "40% pace" in day15_ledger
+    assert "badge-good" not in day15_ledger
+    assert "<strong>20%</strong>" in day15_ledger
+
+    # Relative to promise: 8/mo promise on Day 15 with 4 uses = 100% pace => Worth it
+    PromisePlan.objects.filter(commitment=item).update(promised_uses_per_month=8)
+    small_goal_ledger = client.get("/ledger/").content.decode("utf-8")
+    assert "Worth it" in small_goal_ledger
+    assert "100% pace" in small_goal_ledger
+
+    # Detail page collapses Recent check-ins inside <details class="checkin-more">
+    detail_html = client.get(f"/ledger/{item.pk}/").content.decode("utf-8")
+    assert '<details class="checkin-more"' in detail_html
+    assert "<summary>Recent check-ins (1)</summary>" in detail_html
+    assert '<details class="checkin-more" open' not in detail_html
+
+    # Undo/deduct status banners include data-auto-dismiss="4000" and stay outside <details>
+    ev = UsageEvent.objects.create(commitment=item, date=today, count=1)
+    undo_resp = client.post(
+        f"/ledger/{item.pk}/checkin/{ev.pk}/delete/",
+        HTTP_HX_REQUEST="true",
+    ).content.decode("utf-8")
+    assert 'data-auto-dismiss="4000"' in undo_resp
+    assert undo_resp.index("data-auto-dismiss=") < undo_resp.index('<details class="checkin-more"')
+
+    minus_resp = client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "minus", "surface": "detail"},
+        HTTP_HX_REQUEST="true",
+    ).content.decode("utf-8")
+    assert 'data-auto-dismiss="4000"' in minus_resp

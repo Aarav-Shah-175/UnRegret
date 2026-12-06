@@ -27,6 +27,15 @@ class EngineThresholds:
 
 
 @dataclass(frozen=True)
+class CycleProgress:
+    """Day position within a recurring commitment's current tracking window."""
+
+    cycle_day: int
+    cycle_length: int
+    progress_ratio: float
+
+
+@dataclass(frozen=True)
 class RoleConfig:
     """Role-specific threshold and tone settings (never alters core math)."""
 
@@ -98,6 +107,95 @@ def compute_cost_per_use(
         raise ValueError("price_per_cycle cannot be negative")
     divisor = Decimal(max(int(actual_uses), 1))
     return (price / divisor).quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+
+
+def compute_cycle_progress(
+    billing_cycle: str,
+    today: date,
+    *,
+    cycle_start: date | None = None,
+    next_due: date | None = None,
+    created_date: date | None = None,
+) -> CycleProgress | None:
+    """Return elapsed day (1..cycle_length) within the current tracking window."""
+    cycle = billing_cycle.strip().lower()
+    if cycle == "one_time":
+        return None
+    cycle_length = 7 if cycle == "weekly" else 30
+
+    if cycle_start is not None:
+        if today < cycle_start:
+            cycle_day = 1
+        else:
+            cycle_day = ((today - cycle_start).days % cycle_length) + 1
+    elif next_due is not None and 0 <= (next_due - today).days <= cycle_length:
+        days_until_due = (next_due - today).days
+        cycle_day = max(1, min(cycle_length, cycle_length - days_until_due))
+    elif created_date is not None:
+        if today < created_date:
+            cycle_day = 1
+        else:
+            cycle_day = ((today - created_date).days % cycle_length) + 1
+    else:
+        cycle_day = cycle_length
+
+    return CycleProgress(
+        cycle_day=cycle_day,
+        cycle_length=cycle_length,
+        progress_ratio=round(cycle_day / cycle_length, 4),
+    )
+
+
+def compute_paced_utilization(
+    actual_uses: int | float,
+    promised_uses: int | float | None,
+    *,
+    cycle_day: int | None = None,
+    cycle_length: int | None = None,
+    cap: float = 1.5,
+) -> float | None:
+    """Compare actual uses against expected uses by ``cycle_day`` of the current cycle."""
+    if cap <= 0:
+        raise ValueError("utilization cap must be positive")
+    if promised_uses is None or promised_uses <= 0:
+        return None
+    if cycle_day is None or cycle_length is None or cycle_length <= 0:
+        return compute_utilization(actual_uses, promised_uses, cap=cap)
+
+    safe_day = max(1, min(int(cycle_day), int(cycle_length)))
+    expected_to_date = float(promised_uses) * (safe_day / float(cycle_length))
+    safe_actual = max(0.0, float(actual_uses))
+
+    if expected_to_date < 1.0 and safe_actual == 0.0:
+        return None
+
+    effective_expected = max(1.0, expected_to_date)
+    return min(safe_actual / effective_expected, float(cap))
+
+
+def compute_paced_cost_per_use(
+    price_per_cycle: Decimal | int | float,
+    actual_uses: int,
+    *,
+    cycle_day: int | None = None,
+    cycle_length: int | None = None,
+) -> Decimal:
+    """Project full-cycle cost per use from current pace (with a 3-day early floor)."""
+    price = _to_decimal(price_per_cycle)
+    if price < Decimal("0"):
+        raise ValueError("price_per_cycle cannot be negative")
+    if actual_uses <= 0 or cycle_day is None or cycle_length is None or cycle_length <= 0:
+        return compute_cost_per_use(price, actual_uses)
+
+    safe_day = max(1, min(int(cycle_day), int(cycle_length)))
+    effective_day = max(safe_day, min(3, int(cycle_length)))
+    projected_uses = max(
+        float(actual_uses),
+        float(actual_uses) * (float(cycle_length) / float(effective_day)),
+    )
+    return (price / Decimal(str(round(projected_uses, 4)))).quantize(
+        _TWO_PLACES, rounding=ROUND_HALF_UP
+    )
 
 
 def normalize_monthly_cost(
@@ -198,6 +296,7 @@ def evaluate_regret_window(
     *,
     alert_days: Sequence[int] = (30, 14, 7, 1),
     renewal_threshold: float = 0.40,
+    cycle_day_label: str | None = None,
 ) -> RegretWindowAlert | None:
     """Evaluate whether a commitment is inside a regret-window checkpoint."""
     if cancel_deadline is None:
@@ -234,6 +333,14 @@ def evaluate_regret_window(
 
     if util_pct is None:
         detail = "No monthly goal set yet — take a calm look before deciding."
+    elif cycle_day_label:
+        if is_below:
+            detail = (
+                f"On {cycle_day_label}, pace is {util_pct}% of your plan, below "
+                f"your {round(renewal_threshold * 100)}% review mark."
+            )
+        else:
+            detail = f"On {cycle_day_label}, pace is {util_pct}% of your plan so far."
     elif is_below:
         detail = (
             f"You have used {util_pct}% of your monthly plan, which is below "

@@ -95,6 +95,15 @@
         </div>
       </div>
 
+      <div class="field-row">
+        <div class="field">
+          <label for="{{ form.cycle_start.id_for_label }}">{{ form.cycle_start.label }}</label>
+          <span id="hint-cycle-start" class="hint">{{ form.cycle_start.help_text }}</span>
+          {{ form.cycle_start }}
+          {% if form.cycle_start.errors %}<p class="hint field-error" role="alert">{{ form.cycle_start.errors|join:", " }}</p>{% endif %}
+        </div>
+      </div>
+
       {% if form.personal_or_business %}
         <div class="field">
           <label for="{{ form.personal_or_business.id_for_label }}">{{ form.personal_or_business.label }}</label>

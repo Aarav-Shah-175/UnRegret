@@ -363,6 +363,40 @@
     });
   }
 
+  function scheduleAutoDismissBanners(root) {
+    if (!root || !root.querySelectorAll) {
+      return;
+    }
+    root.querySelectorAll("[data-auto-dismiss]").forEach((banner) => {
+      if (banner.dataset.dismissScheduled === "1" || banner.hidden) {
+        return;
+      }
+      const parsed = parseInt(banner.dataset.autoDismiss || "4000", 10);
+      const delayMs = Number.isFinite(parsed) && parsed > 0 ? parsed : 4000;
+      banner.dataset.dismissScheduled = "1";
+      window.setTimeout(() => {
+        if (banner.isConnected) {
+          banner.hidden = true;
+          banner.setAttribute("aria-hidden", "true");
+        }
+      }, delayMs);
+    });
+  }
+
+  function initAutoDismissBanners() {
+    scheduleAutoDismissBanners(document);
+    if (!document.body || document.body.dataset.autoDismissWired === "1") {
+      return;
+    }
+    document.body.dataset.autoDismissWired = "1";
+    document.body.addEventListener("htmx:afterSettle", (event) => {
+      scheduleAutoDismissBanners(event.detail && event.detail.elt ? event.detail.elt : document);
+    });
+    document.body.addEventListener("htmx:oobAfterSwap", () => {
+      scheduleAutoDismissBanners(document);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initOnboardingWizard();
     initWiredOnboardingChips();
@@ -374,5 +408,6 @@
     initDialogFallback();
     initAccessibleValidation();
     initCountSteppers();
+    initAutoDismissBanners();
   });
 })();

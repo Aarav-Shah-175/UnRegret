@@ -40,6 +40,7 @@ def test_rating_and_importance_weight_persist_and_update_worth_htmx() -> None:
         category="Fitness",
         amount=Decimal("1200.00"),
         billing_cycle="monthly",
+        cycle_start=today - timedelta(days=29),
         next_due=today + timedelta(days=10),
         cancel_deadline=today + timedelta(days=5),
     )
@@ -180,6 +181,7 @@ def test_ledger_verdict_filters_and_renewal_badges() -> None:
         category="Fitness",
         amount=Decimal("2500.00"),
         billing_cycle="monthly",
+        cycle_start=today - timedelta(days=14),
     )
     PromisePlan.objects.create(commitment=bad_item, promised_uses_per_month=20)
 

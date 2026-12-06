@@ -254,16 +254,18 @@ def recommend_renewal_action(
     actual_uses: int = 0,
     cancel_deadline_label: str = "No cancel deadline set",
     merchant: str = "this subscription",
+    cycle_day_label: str | None = None,
 ) -> RenewalRecommendation:
     """Recommend Renew, Downgrade, Pause, or Cancel purely from computed metrics."""
     threshold = role_config.renewal_utilization_threshold
     clean_cost = max(Decimal("0.00"), _quantize_money(monthly_cost))
+    pace_prefix = f"On {cycle_day_label}, pace" if cycle_day_label else "Usage"
 
     if utilization is not None and utilization >= threshold and worth_score >= 0.55:
         action = "renew"
         action_label = "Renew"
         reason = (
-            f"You are reaching {round(utilization * 100)}% of your plan "
+            f"{pace_prefix} is reaching {round(utilization * 100)}% of your plan "
             f"(worth score {worth_score:.2f}), which sits cleanly above your "
             f"{round(threshold * 100)}% keep threshold."
         )
@@ -277,7 +279,7 @@ def recommend_renewal_action(
         action = "downgrade"
         action_label = "Downgrade"
         reason = (
-            f"Usage is {round(utilization * 100)}%, below your "
+            f"{pace_prefix} is {round(utilization * 100)}%, below your "
             f"{round(threshold * 100)}% threshold, though you still use it occasionally."
         )
         if role_config.suggest_cheaper_or_student_plan:
@@ -475,8 +477,15 @@ def build_template_buddy_note(
     worth: WorthResult,
     recommendation: RenewalRecommendation,
     cancel_deadline_label: str,
+    cycle_day_label: str | None = None,
+    pace_pct: int | None = None,
 ) -> BuddyNote:
     """Build a calm, template-based companion note purely from computed facts (no AI)."""
+    if cycle_day_label and pace_pct is not None:
+        pct_text = f"{pace_pct}% pace on {cycle_day_label}"
+    else:
+        pct_text = f"{utilization_pct}%"
+
     if promised_uses is None:
         message = (
             f"You logged {actual_uses} use{'s' if actual_uses != 1 else ''} for {merchant} "
@@ -486,19 +495,19 @@ def build_template_buddy_note(
     elif worth.verdict == "worth_it":
         message = (
             f"Nice — you used {merchant} {actual_uses} of {promised_uses} planned days "
-            f"({utilization_pct}%, about {cost_per_use_formatted} per use). "
+            f"({pct_text}, about {cost_per_use_formatted} per use). "
             f"At a worth score of {worth.worth_score:.2f}, it looks like it is pulling its weight."
         )
     elif worth.verdict == "okay":
         message = (
             f"You have logged {actual_uses} of {promised_uses} planned days on {merchant} "
-            f"({utilization_pct}%, {cost_per_use_formatted} each). "
+            f"({pct_text}, {cost_per_use_formatted} each). "
             f"Worth score is {worth.worth_score:.2f} — steady, with room to check "
             "whether you want a lighter tier."
         )
     else:
         message = (
-            f"{merchant} is at {actual_uses} of {promised_uses} planned days ({utilization_pct}%, "
+            f"{merchant} is at {actual_uses} of {promised_uses} planned days ({pct_text}, "
             f"{cost_per_use_formatted} per use, worth score {worth.worth_score:.2f}). "
             f"No guilt — plans shift. Next check: {cancel_deadline_label.lower()}."
         )

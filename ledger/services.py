@@ -27,7 +27,10 @@ from engine import (
     build_template_buddy_note,
     compute_budget_allocation,
     compute_cost_per_use,
+    compute_cycle_progress,
     compute_optimism_multiplier,
+    compute_paced_cost_per_use,
+    compute_paced_utilization,
     compute_utilization,
     compute_worth_score,
     evaluate_regret_window,
@@ -68,6 +71,13 @@ class CommitmentSummary:
     buddy_note: BuddyNote
     student_plan_hint: str | None
     cancel_deadline_label: str
+    paced_utilization: float | None = None
+    paced_utilization_pct: int | None = None
+    paced_cost_per_use: Decimal = Decimal("0.00")
+    paced_cost_per_use_formatted: str = ""
+    cycle_day: int | None = None
+    cycle_length: int | None = None
+    cycle_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -146,6 +156,7 @@ def create_commitment_for_user(
         billing_cycle=str(data.get("billing_cycle") or Commitment.BillingCycle.MONTHLY),
         next_due=data.get("next_due"),  # type: ignore[arg-type]
         cancel_deadline=data.get("cancel_deadline"),  # type: ignore[arg-type]
+        cycle_start=data.get("cycle_start"),  # type: ignore[arg-type]
         source=Commitment.Source.MANUAL,
         status=str(data.get("status") or Commitment.Status.ACTIVE),
         personal_or_business=str(data.get("personal_or_business") or Commitment.ScopeTag.PERSONAL),
@@ -171,6 +182,7 @@ def update_commitment_for_user(
         "billing_cycle",
         "next_due",
         "cancel_deadline",
+        "cycle_start",
         "status",
         "personal_or_business",
         "cancel_url",
@@ -383,6 +395,7 @@ def summarize_commitments(
     *,
     profile: UserProfile,
     today: date | None = None,
+    pace_by_cycle: bool = True,
 ) -> list[CommitmentSummary]:
     """Build engine-backed worthiness, preference, and recommendation summaries."""
     items = list(commitments)
@@ -420,9 +433,25 @@ def summarize_commitments(
         u_actual = all_uses_map.get(uc.pk, 0)
         if u_actual > 0:
             cat_key = uc.category.strip().lower()
-            category_cost_samples.setdefault(cat_key, []).append(
-                (uc.pk, compute_cost_per_use(uc.amount, u_actual))
-            )
+            sample_cpu = compute_cost_per_use(uc.amount, u_actual)
+            if pace_by_cycle:
+                uc_progress = compute_cycle_progress(
+                    uc.billing_cycle,
+                    ref_day,
+                    cycle_start=uc.cycle_start,
+                    next_due=uc.next_due,
+                    created_date=timezone.localtime(uc.created_at).date()
+                    if uc.created_at
+                    else None,
+                )
+                if uc_progress is not None:
+                    sample_cpu = compute_paced_cost_per_use(
+                        uc.amount,
+                        u_actual,
+                        cycle_day=uc_progress.cycle_day,
+                        cycle_length=uc_progress.cycle_length,
+                    )
+            category_cost_samples.setdefault(cat_key, []).append((uc.pk, sample_cpu))
     for past_rev in MonthlyReview.objects.filter(
         user=profile.user, actual_use__gt=0
     ).select_related("commitment"):
@@ -446,6 +475,45 @@ def summarize_commitments(
 
         cost_per_use = compute_cost_per_use(item.amount, actual)
         monthly_eq = normalize_monthly_cost(item.amount, item.billing_cycle)
+
+        cycle_progress = (
+            compute_cycle_progress(
+                item.billing_cycle,
+                ref_day,
+                cycle_start=item.cycle_start,
+                next_due=item.next_due,
+                created_date=timezone.localtime(item.created_at).date()
+                if item.created_at
+                else None,
+            )
+            if pace_by_cycle
+            else None
+        )
+        if cycle_progress is not None:
+            paced_utilization = compute_paced_utilization(
+                actual,
+                promised,
+                cycle_day=cycle_progress.cycle_day,
+                cycle_length=cycle_progress.cycle_length,
+            )
+            paced_cpu = compute_paced_cost_per_use(
+                item.amount,
+                actual,
+                cycle_day=cycle_progress.cycle_day,
+                cycle_length=cycle_progress.cycle_length,
+            )
+            cycle_day: int | None = cycle_progress.cycle_day
+            cycle_length: int | None = cycle_progress.cycle_length
+            cycle_label: str | None = f"Day {cycle_day} of {cycle_length}"
+        else:
+            paced_utilization = utilization
+            paced_cpu = cost_per_use
+            cycle_day = None
+            cycle_length = None
+            cycle_label = None
+
+        paced_util_pct = round(paced_utilization * 100) if paced_utilization is not None else None
+
         item_cat_key = item.category.strip().lower()
         peer_costs = [
             cpu for cid, cpu in category_cost_samples.get(item_cat_key, []) if cid != item.pk
@@ -455,8 +523,8 @@ def summarize_commitments(
         pref_weight = item_weights.get(item.pk, cat_weights.get(item_cat_key, 3))
 
         worth = compute_worth_score(
-            utilization,
-            cost_per_use,
+            paced_utilization,
+            paced_cpu,
             category_history_costs=peer_costs,
             currency=item.currency,
             user_rating=user_rating,
@@ -472,15 +540,17 @@ def summarize_commitments(
             evaluate_regret_window(
                 item.cancel_deadline,
                 ref_day,
-                utilization,
+                paced_utilization,
                 renewal_threshold=role_config.renewal_utilization_threshold,
+                cycle_day_label=cycle_label,
             )
             if active_status
             else None
         )
 
         is_below = (
-            utilization is not None and utilization < role_config.renewal_utilization_threshold
+            paced_utilization is not None
+            and paced_utilization < role_config.renewal_utilization_threshold
         )
 
         days_to_deadline = (
@@ -489,7 +559,7 @@ def summarize_commitments(
         cancel_label = _format_cancel_deadline_label(item.cancel_deadline, ref_day)
         impact_base = monthly_eq if monthly_eq > Decimal("0.00") else item.amount
         recommendation = recommend_renewal_action(
-            utilization,
+            paced_utilization,
             worth.worth_score,
             role_config=role_config,
             days_to_deadline=days_to_deadline,
@@ -497,6 +567,7 @@ def summarize_commitments(
             actual_uses=actual,
             cancel_deadline_label=cancel_label,
             merchant=item.merchant,
+            cycle_day_label=cycle_label,
         )
 
         if item.status == Commitment.Status.CANCELLED:
@@ -529,6 +600,7 @@ def summarize_commitments(
 
         amount_fmt = format_money(item.amount, item.currency, profile.locale)
         cpu_fmt = format_money(cost_per_use, item.currency, profile.locale)
+        paced_cpu_fmt = format_money(paced_cpu, item.currency, profile.locale)
         buddy_note = build_template_buddy_note(
             merchant=item.merchant,
             actual_uses=actual,
@@ -539,6 +611,8 @@ def summarize_commitments(
             worth=worth,
             recommendation=recommendation,
             cancel_deadline_label=cancel_label,
+            cycle_day_label=cycle_label,
+            pace_pct=paced_util_pct,
         )
 
         summaries.append(
@@ -572,6 +646,13 @@ def summarize_commitments(
                 buddy_note=buddy_note,
                 student_plan_hint=student_hint,
                 cancel_deadline_label=cancel_label,
+                paced_utilization=paced_utilization,
+                paced_utilization_pct=paced_util_pct,
+                paced_cost_per_use=paced_cpu,
+                paced_cost_per_use_formatted=paced_cpu_fmt,
+                cycle_day=cycle_day,
+                cycle_length=cycle_length,
+                cycle_label=cycle_label,
             )
         )
 
@@ -583,9 +664,15 @@ def summarize_commitment(
     *,
     profile: UserProfile,
     today: date | None = None,
+    pace_by_cycle: bool = True,
 ) -> CommitmentSummary:
     """Build an engine-backed worthiness summary for a single commitment."""
-    return summarize_commitments([commitment], profile=profile, today=today)[0]
+    return summarize_commitments(
+        [commitment],
+        profile=profile,
+        today=today,
+        pace_by_cycle=pace_by_cycle,
+    )[0]
 
 
 def get_upcoming_timeline(
@@ -664,7 +751,7 @@ def summarize_user_dashboard(
         Decimal("0.00"),
     )
 
-    ratios = [s.utilization for s in summaries if s.utilization is not None]
+    ratios = [s.paced_utilization for s in summaries if s.paced_utilization is not None]
     optimism = compute_optimism_multiplier(ratios)
 
     regret_alerts = sorted(
