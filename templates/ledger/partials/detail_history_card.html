@@ -43,11 +43,10 @@
               {% csrf_token %}
               <button
                 type="submit"
-                class="btn btn-ghost btn-sm"
+                class="btn-inline-undo"
                 aria-label="Undo {{ ev.count }} use{% if ev.count != 1 %}s{% endif %} from {{ ev.date|date:'M d, Y' }}"
               >
-                {% include "partials/icon.html" with name="trash" size=14 %}
-                <span>Undo</span>
+                Undo
               </button>
             </form>
           </div>

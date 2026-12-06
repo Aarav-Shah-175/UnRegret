@@ -516,12 +516,49 @@ button:disabled {
 }
 
 .ledger-card-actions,
-.ledger-quick-adjust,
 .history-event-actions {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.quick-adjust-group {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.quick-adjust-group .btn + .btn {
+  border-inline-start: 0;
+}
+
+.checkin-more {
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: var(--space-3);
+}
+
+.checkin-more summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-teal);
+}
+
+.btn-inline-undo {
+  background: transparent;
+  border: 0;
+  padding: 0.25rem 0.35rem;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.btn-inline-undo:hover {
+  color: var(--color-coral-ink);
 }
 
 /* Forms & inputs (strictly square border-radius: 0) */
