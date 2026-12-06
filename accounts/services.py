@@ -125,6 +125,11 @@ def update_profile_settings(
     raw_purposes = cleaned_data.get("purposes") or []
     profile.purposes = [p for p in raw_purposes if p in VALID_PURPOSES]
     profile.check_in_frequency = cleaned_data["check_in_frequency"]
+    if cleaned_data.get("period_tracking_mode") in (
+        UserProfile.PeriodMode.CALENDAR_MONTH,
+        UserProfile.PeriodMode.BILLING_CYCLE,
+    ):
+        profile.period_tracking_mode = str(cleaned_data["period_tracking_mode"])
     profile.custom_check_in_days = (
         cleaned_data.get("custom_check_in_days")
         if profile.check_in_frequency == UserProfile.Frequency.CUSTOM

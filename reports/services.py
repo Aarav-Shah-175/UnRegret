@@ -29,6 +29,7 @@ from engine import (
     compute_budget_allocation,
     compute_cost_per_use,
     compute_cycle_progress,
+    compute_cycle_window,
     compute_optimism_multiplier,
     compute_paced_cost_per_use,
     compute_paced_utilization,
@@ -36,7 +37,9 @@ from engine import (
     compute_worth_score,
     get_role_config,
     normalize_monthly_cost,
+    prorate_calendar_month_target,
     recommend_renewal_action,
+    scale_promised_for_cycle,
 )
 from ledger.models import Commitment, PromisePlan, UsageEvent
 from ledger.services import summarize_commitments
@@ -76,6 +79,8 @@ class MonthlyReportRow:
     user_rating: int | None
     preference_weight: int
     saved_completed: bool
+    window_label: str | None = None
+    goal_note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -118,6 +123,8 @@ class MonthlyReportData:
     leftover_formatted: str
     chart_payload: dict[str, object]
     reviewed_count: int
+    period_mode: str = UserProfile.PeriodMode.CALENDAR_MONTH
+    allocation_target_formatted: str = ""
 
 
 def resolve_report_month(raw_month: str | None = None, *, today: date | None = None) -> date:
@@ -161,6 +168,7 @@ def build_monthly_report(
     *,
     month_start: date | None = None,
     today: date | None = None,
+    period_mode: str | None = None,
 ) -> MonthlyReportData:
     """Aggregate real UsageEvents, MonthlyReviews, engine scores, and chart payloads."""
     ref_day = today or timezone.localdate()
@@ -171,6 +179,12 @@ def build_monthly_report(
 
     profile = get_or_create_profile(user)
     role_config = get_role_config(profile.role)
+    active_period_mode = (
+        period_mode
+        if period_mode
+        in (UserProfile.PeriodMode.CALENDAR_MONTH, UserProfile.PeriodMode.BILLING_CYCLE)
+        else profile.period_tracking_mode
+    )
 
     reviews_qs = MonthlyReview.objects.filter(user=user, month=start_day)
     reviews_by_cid: dict[int, MonthlyReview] = {r.commitment_id: r for r in reviews_qs}
@@ -208,18 +222,67 @@ def build_monthly_report(
         )
     ]
 
+    cycle_windows_by_cid: dict[int, tuple[date, date, int, int] | None] = {}
+    cycle_events_by_cid: dict[int, int] = {}
+    if active_period_mode == UserProfile.PeriodMode.BILLING_CYCLE:
+        by_bounds: dict[tuple[date, date], list[int]] = {}
+        for item in items:
+            created_d = timezone.localtime(item.created_at).date() if item.created_at else None
+            win = compute_cycle_window(
+                item.billing_cycle,
+                eval_day,
+                cycle_start=item.cycle_start,
+                next_due=item.next_due,
+                created_date=created_d,
+            )
+            if win is None:
+                cycle_windows_by_cid[item.pk] = None
+                continue
+            cycle_windows_by_cid[item.pk] = (
+                win.start_date,
+                win.end_date,
+                win.cycle_day,
+                win.cycle_length,
+            )
+            upper = min(ref_day, win.end_date)
+            if upper >= win.start_date:
+                by_bounds.setdefault((win.start_date, upper), []).append(item.pk)
+
+        for (win_start, win_upper), cids in by_bounds.items():
+            win_rows = (
+                UsageEvent.objects.filter(
+                    commitment_id__in=cids,
+                    date__gte=win_start,
+                    date__lte=win_upper,
+                )
+                .values("commitment_id")
+                .annotate(total=Sum("count"))
+            )
+            for row in win_rows:
+                cycle_events_by_cid[int(row["commitment_id"])] = int(row["total"] or 0)
+
     # Reuse ledger summaries for peer cost-per-use category baselines and preferences.
     baseline_summaries = summarize_commitments(
         all_confirmed,
         profile=profile,
         today=eval_day,
         pace_by_cycle=is_current_month,
+        period_mode=active_period_mode,
     )
     baseline_by_id = {s.commitment.pk: s for s in baseline_summaries}
     pref_weights = {
         w.commitment_id: w.weight
         for w in PreferenceWeight.objects.filter(user=user, commitment__isnull=False)
     }
+
+    total_active_spend = sum(
+        (
+            normalize_monthly_cost(c.amount, c.billing_cycle)
+            for c in items
+            if c.status != Commitment.Status.CANCELLED and c.currency == profile.currency
+        ),
+        Decimal("0.00"),
+    )
 
     rows: list[MonthlyReportRow] = []
     ratios_for_optimism: list[float | None] = []
@@ -230,15 +293,49 @@ def build_monthly_report(
 
     for item in items:
         try:
-            promised = item.promise_plan.promised_uses_per_month
+            raw_promised: int | None = item.promise_plan.promised_uses_per_month
         except PromisePlan.DoesNotExist:
-            promised = None
+            raw_promised = None
 
         saved = reviews_by_cid.get(item.pk)
-        logged_uses = events_by_cid.get(item.pk, 0)
         saved_completed = bool(saved and (saved.verdict or saved.renew_decision))
         if saved_completed:
             reviewed_count += 1
+
+        window_label: str | None = None
+        goal_note: str | None = None
+        win_info = cycle_windows_by_cid.get(item.pk)
+
+        if active_period_mode == UserProfile.PeriodMode.BILLING_CYCLE and win_info is not None:
+            win_start, win_end, win_day, win_len = win_info
+            logged_uses = cycle_events_by_cid.get(item.pk, 0)
+            window_label = f"{win_start.strftime('%b %d')} – {win_end.strftime('%b %d, %Y')}"
+            promised = scale_promised_for_cycle(raw_promised, item.billing_cycle)
+            if raw_promised is not None and promised is not None and promised != raw_promised:
+                goal_note = (
+                    f"Scaled to {promised} uses across your "
+                    f"{item.get_billing_cycle_display().lower()} cycle ({raw_promised}/mo)."
+                )
+        else:
+            logged_uses = events_by_cid.get(item.pk, 0)
+            if (
+                raw_promised is not None
+                and item.cycle_start is not None
+                and start_day < item.cycle_start <= end_day
+            ):
+                promised = prorate_calendar_month_target(
+                    raw_promised,
+                    start_day,
+                    end_day,
+                    cycle_start=item.cycle_start,
+                )
+                if promised is not None and promised != raw_promised:
+                    goal_note = (
+                        f"Started {item.cycle_start.strftime('%b %d')} — prorated to "
+                        f"{promised} uses for remaining month days (full: {raw_promised}/mo)."
+                    )
+            else:
+                promised = raw_promised
 
         if saved is not None and (saved_completed or saved.actual_use > logged_uses):
             actual_uses = saved.actual_use
@@ -251,39 +348,64 @@ def build_monthly_report(
         monthly_eq = normalize_monthly_cost(item.amount, item.billing_cycle)
         item_cost = monthly_eq if monthly_eq > Decimal("0.00") else item.amount
 
-        cycle_progress = (
-            compute_cycle_progress(
-                item.billing_cycle,
-                eval_day,
-                cycle_start=item.cycle_start,
-                next_due=item.next_due,
-                created_date=timezone.localtime(item.created_at).date()
-                if item.created_at
-                else None,
-            )
-            if (is_current_month and not saved_completed)
-            else None
-        )
-        if cycle_progress is not None:
+        if (
+            active_period_mode == UserProfile.PeriodMode.BILLING_CYCLE
+            and win_info is not None
+            and not saved_completed
+            and win_info[0] <= ref_day <= win_info[1]
+        ):
             paced_utilization = compute_paced_utilization(
                 actual_uses,
                 promised,
-                cycle_day=cycle_progress.cycle_day,
-                cycle_length=cycle_progress.cycle_length,
+                cycle_day=win_info[2],
+                cycle_length=win_info[3],
             )
             paced_cpu = compute_paced_cost_per_use(
                 item.amount,
                 actual_uses,
-                cycle_day=cycle_progress.cycle_day,
-                cycle_length=cycle_progress.cycle_length,
+                cycle_day=win_info[2],
+                cycle_length=win_info[3],
             )
-            cycle_label: str | None = (
-                f"Day {cycle_progress.cycle_day} of {cycle_progress.cycle_length}"
-            )
+            cycle_label: str | None = f"Day {win_info[2]} of {win_info[3]}"
+            has_pace = True
         else:
-            paced_utilization = utilization
-            paced_cpu = cost_per_use
-            cycle_label = None
+            cycle_progress = (
+                compute_cycle_progress(
+                    item.billing_cycle,
+                    eval_day,
+                    cycle_start=item.cycle_start,
+                    next_due=item.next_due,
+                    created_date=timezone.localtime(item.created_at).date()
+                    if item.created_at
+                    else None,
+                )
+                if (
+                    active_period_mode == UserProfile.PeriodMode.CALENDAR_MONTH
+                    and is_current_month
+                    and not saved_completed
+                )
+                else None
+            )
+            if cycle_progress is not None:
+                paced_utilization = compute_paced_utilization(
+                    actual_uses,
+                    promised,
+                    cycle_day=cycle_progress.cycle_day,
+                    cycle_length=cycle_progress.cycle_length,
+                )
+                paced_cpu = compute_paced_cost_per_use(
+                    item.amount,
+                    actual_uses,
+                    cycle_day=cycle_progress.cycle_day,
+                    cycle_length=cycle_progress.cycle_length,
+                )
+                cycle_label = f"Day {cycle_progress.cycle_day} of {cycle_progress.cycle_length}"
+                has_pace = True
+            else:
+                paced_utilization = utilization
+                paced_cpu = cost_per_use
+                cycle_label = None
+                has_pace = False
 
         ratios_for_optimism.append(paced_utilization)
 
@@ -298,12 +420,20 @@ def build_monthly_report(
         )
         pref_w = pref_weights.get(item.pk, base_summary.preference_weight if base_summary else 3)
         peer_costs = [
-            (s.paced_cost_per_use if cycle_progress is not None else s.cost_per_use)
+            (s.paced_cost_per_use if has_pace else s.cost_per_use)
             for s in baseline_summaries
             if s.commitment.pk != item.pk
             and s.commitment.category.strip().lower() == item.category.strip().lower()
             and s.actual_uses > 0
         ]
+
+        applicable_budget = (
+            profile.monthly_budget
+            if profile.monthly_budget is not None
+            and profile.monthly_budget > Decimal("0.00")
+            and item.currency == profile.currency
+            else None
+        )
 
         worth = compute_worth_score(
             paced_utilization,
@@ -313,6 +443,8 @@ def build_monthly_report(
             user_rating=rating,
             role_config=role_config,
             actual_uses=actual_uses,
+            monthly_cost=item_cost,
+            monthly_budget=applicable_budget,
         )
 
         days_to_deadline = (
@@ -322,6 +454,21 @@ def build_monthly_report(
             base_summary.cancel_deadline_label
             if base_summary is not None
             else "No cancel deadline set"
+        )
+        item_cost_fmt = format_money(item_cost, item.currency, profile.locale)
+        budget_item_fmt = (
+            format_money(applicable_budget, item.currency, profile.locale)
+            if applicable_budget is not None
+            else None
+        )
+        overage_item_fmt = (
+            format_money(
+                max(Decimal("0.00"), item_cost - applicable_budget),
+                item.currency,
+                profile.locale,
+            )
+            if applicable_budget is not None
+            else None
         )
         recommendation = recommend_renewal_action(
             paced_utilization,
@@ -333,13 +480,18 @@ def build_monthly_report(
             cancel_deadline_label=cancel_label,
             merchant=item.merchant,
             cycle_day_label=cycle_label,
+            monthly_budget=applicable_budget,
+            total_active_spend=total_active_spend if item.currency == profile.currency else None,
+            budget_label=budget_item_fmt,
+            cost_label=item_cost_fmt,
+            overage_label=overage_item_fmt,
         )
 
         if (
-            recommendation.action in ("cancel", "pause")
+            recommendation.money_impact_kind == "saved"
             and item.status != Commitment.Status.CANCELLED
         ):
-            potential_savings += monthly_eq
+            potential_savings += recommendation.money_impact_amount
             flagged_names.append(item.merchant)
 
         eff_verdict = (
@@ -382,6 +534,8 @@ def build_monthly_report(
                 user_rating=rating,
                 preference_weight=pref_w,
                 saved_completed=saved_completed,
+                window_label=window_label,
+                goal_note=goal_note,
             )
         )
 
@@ -442,8 +596,18 @@ def build_monthly_report(
         if potential_savings > Decimal("0.00"):
             flagged_str = ", ".join(flagged_names[:3])
             savings_clause = (
-                f" Applying Cancel/Pause recommendations ({flagged_str}) "
+                f" Applying Cancel/Pause/Downgrade recommendations ({flagged_str}) "
                 f"would free up {savings_fmt}/month."
+            )
+        elif (
+            monthly_budget is not None
+            and monthly_budget > Decimal("0.00")
+            and total_spent > monthly_budget
+        ):
+            over_fmt = format_money(total_spent - monthly_budget, profile.currency, profile.locale)
+            savings_clause = (
+                f" Active spend sits {over_fmt}/month above your {budget_fmt} budget — "
+                "consider raising your budget or trimming low-use plans."
             )
         else:
             savings_clause = " Everything tracked looks aligned with your budget right now."
@@ -517,6 +681,8 @@ def build_monthly_report(
         leftover_formatted=leftover_fmt,
         chart_payload=chart_payload,
         reviewed_count=reviewed_count,
+        period_mode=active_period_mode,
+        allocation_target_formatted=format_money(alloc_target, profile.currency, profile.locale),
     )
 
 

@@ -119,6 +119,11 @@ class UserSettingsForm(forms.Form):
         choices=UserProfile.Frequency.choices,
         label="Check-in frequency",
     )
+    period_tracking_mode = forms.ChoiceField(
+        choices=UserProfile.PeriodMode.choices,
+        label="How tracking periods divide",
+        required=False,
+    )
     custom_check_in_days = forms.IntegerField(
         required=False,
         min_value=1,

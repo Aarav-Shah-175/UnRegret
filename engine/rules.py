@@ -6,9 +6,10 @@ deterministic, portable, fast, and verifiable in isolation.
 
 from __future__ import annotations
 
+from calendar import monthrange
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 _TWO_PLACES = Decimal("0.01")
@@ -33,6 +34,17 @@ class CycleProgress:
     cycle_day: int
     cycle_length: int
     progress_ratio: float
+
+
+@dataclass(frozen=True)
+class CycleWindow:
+    """Concrete billing period bounds resolved from cycle start and cycle length."""
+
+    start_date: date
+    end_date: date
+    cycle_day: int
+    cycle_length: int
+    duration_months: float
 
 
 @dataclass(frozen=True)
@@ -146,6 +158,123 @@ def compute_cycle_progress(
     )
 
 
+def _add_months(anchor: date, months: int) -> date:
+    total_months = (anchor.year * 12 + (anchor.month - 1)) + months
+    year, month_zero = divmod(total_months, 12)
+    month = month_zero + 1
+    last_day = monthrange(year, month)[1]
+    return date(year, month, min(anchor.day, last_day))
+
+
+def _step_cycle_date(anchor: date, cycle: str, steps: int) -> date:
+    if cycle == "weekly":
+        return anchor + timedelta(days=7 * steps)
+    months_per_step = {
+        "monthly": 1,
+        "quarterly": 3,
+        "half_yearly": 6,
+        "yearly": 12,
+    }.get(cycle, 1)
+    return _add_months(anchor, months_per_step * steps)
+
+
+def compute_cycle_window(
+    billing_cycle: str,
+    ref_day: date,
+    *,
+    cycle_start: date | None = None,
+    next_due: date | None = None,
+    created_date: date | None = None,
+) -> CycleWindow | None:
+    """Resolve active billing period bounds ``[start_date, end_date]`` around ``ref_day``."""
+    cycle = billing_cycle.strip().lower()
+    if cycle == "one_time":
+        return None
+
+    months_map = {
+        "weekly": round(7 / 30.0, 4),
+        "monthly": 1.0,
+        "quarterly": 3.0,
+        "half_yearly": 6.0,
+        "yearly": 12.0,
+    }
+    if cycle not in months_map:
+        raise ValueError(f"Unsupported billing cycle: {billing_cycle}")
+
+    if cycle_start is not None:
+        anchor = cycle_start
+    elif next_due is not None:
+        anchor = _step_cycle_date(next_due, cycle, -1)
+    elif created_date is not None:
+        anchor = created_date
+    else:
+        anchor = ref_day.replace(day=1)
+
+    step_idx = 0
+    window_start = anchor
+    if ref_day >= anchor:
+        while True:
+            candidate = _step_cycle_date(anchor, cycle, step_idx + 1)
+            if candidate > ref_day:
+                break
+            step_idx += 1
+            window_start = candidate
+    else:
+        while window_start > ref_day:
+            step_idx -= 1
+            window_start = _step_cycle_date(anchor, cycle, step_idx)
+
+    next_start = _step_cycle_date(anchor, cycle, step_idx + 1)
+    window_end = next_start - timedelta(days=1)
+    cycle_length = max(1, (window_end - window_start).days + 1)
+    cycle_day = max(1, min(cycle_length, (ref_day - window_start).days + 1))
+
+    return CycleWindow(
+        start_date=window_start,
+        end_date=window_end,
+        cycle_day=cycle_day,
+        cycle_length=cycle_length,
+        duration_months=months_map[cycle],
+    )
+
+
+def scale_promised_for_cycle(
+    promised_uses_per_month: int | None,
+    billing_cycle: str,
+) -> int | None:
+    """Scale a monthly usage goal proportionally to a commitment's full billing cycle duration."""
+    if promised_uses_per_month is None or promised_uses_per_month <= 0:
+        return None
+    cycle = billing_cycle.strip().lower()
+    if cycle == "weekly":
+        return max(1, round(promised_uses_per_month * 7 / 30))
+    multipliers = {
+        "monthly": 1,
+        "quarterly": 3,
+        "half_yearly": 6,
+        "yearly": 12,
+        "one_time": 1,
+    }
+    return promised_uses_per_month * multipliers.get(cycle, 1)
+
+
+def prorate_calendar_month_target(
+    promised_uses_per_month: int | None,
+    month_start: date,
+    month_end: date,
+    *,
+    cycle_start: date | None,
+) -> int | None:
+    """Adjust monthly goal for the remaining active days when a cycle starts mid-month."""
+    if promised_uses_per_month is None or promised_uses_per_month <= 0:
+        return None
+    if cycle_start is not None and month_start < cycle_start <= month_end:
+        total_days = max(1, (month_end - month_start).days + 1)
+        active_days = max(1, (month_end - cycle_start).days + 1)
+        return max(1, round(promised_uses_per_month * active_days / total_days))
+    return promised_uses_per_month
+
+
 def compute_paced_utilization(
     actual_uses: int | float,
     promised_uses: int | float | None,
@@ -213,6 +342,8 @@ def normalize_monthly_cost(
         monthly = price
     elif cycle == "quarterly":
         monthly = price / Decimal("3")
+    elif cycle == "half_yearly":
+        monthly = price / Decimal("6")
     elif cycle == "yearly":
         monthly = price / Decimal("12")
     elif cycle == "one_time":

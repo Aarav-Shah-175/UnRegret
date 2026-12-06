@@ -7,12 +7,14 @@ and deterministically testable in isolation.
 
 from engine.rules import (
     CycleProgress,
+    CycleWindow,
     EngineThresholds,
     OptimismResult,
     RegretWindowAlert,
     RoleConfig,
     compute_cost_per_use,
     compute_cycle_progress,
+    compute_cycle_window,
     compute_optimism_multiplier,
     compute_paced_cost_per_use,
     compute_paced_utilization,
@@ -21,6 +23,8 @@ from engine.rules import (
     get_role_config,
     has_sufficient_pattern_data,
     normalize_monthly_cost,
+    prorate_calendar_month_target,
+    scale_promised_for_cycle,
 )
 from engine.worth import (
     AllocationInput,
@@ -45,6 +49,7 @@ __all__ = [
     "BuddyNote",
     "CostScoreResult",
     "CycleProgress",
+    "CycleWindow",
     "EngineThresholds",
     "OptimismResult",
     "RegretWindowAlert",
@@ -57,6 +62,7 @@ __all__ = [
     "compute_cost_per_use",
     "compute_cost_per_use_score",
     "compute_cycle_progress",
+    "compute_cycle_window",
     "compute_optimism_multiplier",
     "compute_paced_cost_per_use",
     "compute_paced_utilization",
@@ -66,5 +72,7 @@ __all__ = [
     "get_role_config",
     "has_sufficient_pattern_data",
     "normalize_monthly_cost",
+    "prorate_calendar_month_target",
     "recommend_renewal_action",
+    "scale_promised_for_cycle",
 ]

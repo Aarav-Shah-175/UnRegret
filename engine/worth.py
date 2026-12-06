@@ -179,6 +179,8 @@ def compute_worth_score(
     role_config: RoleConfig | None = None,
     actual_uses: int = 0,
     custom_baselines: Mapping[str, Decimal] | None = None,
+    monthly_cost: Decimal | None = None,
+    monthly_budget: Decimal | None = None,
 ) -> WorthResult:
     """Compute weighted worthiness ``w = 0.5*min(u,1) + 0.3*cost_score + 0.2*rating``."""
     util_norm = min(max(0.0, float(utilization)), 1.0) if utilization is not None else 0.5
@@ -221,11 +223,37 @@ def compute_worth_score(
         verdict_label = "Okay"
         verdict_tone = "okay"
 
+    over_budget = (
+        monthly_budget is not None
+        and monthly_budget > Decimal("0")
+        and monthly_cost is not None
+        and monthly_cost > monthly_budget
+    )
+    actively_used = (utilization is not None and utilization >= threshold and actual_uses > 0) or (
+        utilization is None and actual_uses >= 3
+    )
+    budget_note = ""
+    if over_budget:
+        if actively_used:
+            verdict = "okay"
+            verdict_label = "Over budget"
+            verdict_tone = "okay"
+            budget_note = (
+                " Exceeds your monthly budget target — since you actively use it, "
+                "consider raising your budget."
+            )
+        else:
+            worth_score = min(worth_score, 0.35)
+            verdict = "regret"
+            verdict_label = "Regret"
+            verdict_tone = "regret"
+            budget_note = " Exceeds your monthly budget without regular usage — not worth keeping."
+
     rating_note = "default 0.50 (unrated)" if user_rating is None else f"{rating_norm:.2f}"
     explanation = (
         f"50% goal fit ({round(util_norm * 100)}%) + "
         f"30% cost score ({round(cost_res.score * 100)}%, {cost_res.baseline_label}) + "
-        f"20% rating ({rating_note})."
+        f"20% rating ({rating_note}).{budget_note}"
     )
 
     return WorthResult(
@@ -255,13 +283,59 @@ def recommend_renewal_action(
     cancel_deadline_label: str = "No cancel deadline set",
     merchant: str = "this subscription",
     cycle_day_label: str | None = None,
+    monthly_budget: Decimal | None = None,
+    total_active_spend: Decimal | None = None,
+    budget_label: str | None = None,
+    cost_label: str | None = None,
+    overage_label: str | None = None,
 ) -> RenewalRecommendation:
-    """Recommend Renew, Downgrade, Pause, or Cancel purely from computed metrics."""
+    """Recommend Renew, Raise budget, Downgrade, Pause, or Cancel purely from computed metrics."""
     threshold = role_config.renewal_utilization_threshold
     clean_cost = max(Decimal("0.00"), _quantize_money(monthly_cost))
     pace_prefix = f"On {cycle_day_label}, pace" if cycle_day_label else "Usage"
 
-    if utilization is not None and utilization >= threshold and worth_score >= 0.55:
+    over_budget = (
+        monthly_budget is not None and monthly_budget > Decimal("0") and clean_cost > monthly_budget
+    )
+    actively_used = (utilization is not None and utilization >= threshold and actual_uses > 0) or (
+        utilization is None and actual_uses >= 3
+    )
+    item_cost_txt = cost_label or str(clean_cost)
+    budget_txt = budget_label or (str(_quantize_money(monthly_budget)) if monthly_budget else "")
+
+    if over_budget and actively_used and monthly_budget is not None:
+        overage = _quantize_money(clean_cost - monthly_budget)
+        overage_txt = overage_label or str(overage)
+        util_txt = (
+            f"{round(utilization * 100)}%" if utilization is not None else f"{actual_uses} uses"
+        )
+        action = "adjust_budget"
+        action_label = "Raise budget"
+        reason = (
+            f"{merchant} costs {item_cost_txt}/mo, which is {overage_txt}/mo above your "
+            f"{budget_txt} monthly budget — since you actively use it ({util_txt}), "
+            "raise your budget or trim other items if you want to keep it."
+        )
+        impact_amount = overage
+        impact_kind = "budget"
+        next_steps: tuple[str, ...] = (
+            f"Raise your monthly budget in Settings by at least {overage_txt}/mo for {merchant}.",
+            "Or review Budget split to see if other subscriptions can make room.",
+        )
+    elif over_budget:
+        action = "cancel"
+        action_label = "Cancel"
+        reason = (
+            f"{merchant} ({item_cost_txt}/mo) already exceeds your {budget_txt} monthly budget "
+            "without steady usage — not worth keeping at this price."
+        )
+        impact_amount = clean_cost
+        impact_kind = "saved"
+        next_steps = (
+            f"Sign in to {merchant} and cancel or switch to a plan under your budget.",
+            "Confirm Cancelled in UnRegret so your active total drops cleanly.",
+        )
+    elif utilization is not None and utilization >= threshold and worth_score >= 0.55:
         action = "renew"
         action_label = "Renew"
         reason = (
@@ -269,9 +343,16 @@ def recommend_renewal_action(
             f"(worth score {worth_score:.2f}), which sits cleanly above your "
             f"{round(threshold * 100)}% keep threshold."
         )
+        if (
+            monthly_budget is not None
+            and monthly_budget > Decimal("0")
+            and total_active_spend is not None
+            and total_active_spend > monthly_budget
+        ):
+            reason += f" Note: total active subscriptions exceed your {budget_txt} budget."
         impact_amount = clean_cost
         impact_kind = "spent"
-        next_steps: tuple[str, ...] = (
+        next_steps = (
             f"Keep {merchant} active for the upcoming cycle.",
             "Keep logging quick check-ins so your trend stays honest.",
         )

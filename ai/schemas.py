@@ -22,6 +22,7 @@ class ExtractedBillSchema(BaseModel):
     billing_cycle: Literal[
         "monthly",
         "yearly",
+        "half_yearly",
         "weekly",
         "quarterly",
         "one_time",

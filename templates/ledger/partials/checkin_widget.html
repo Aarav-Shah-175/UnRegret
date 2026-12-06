@@ -21,7 +21,7 @@
     {% if summary.commitment.billing_cycle == "one_time" %}
       Counting total uses for this {{ summary.amount_formatted }} purchase — {{ summary.cost_per_use_formatted }} per use so far.
     {% elif summary.cycle_label %}
-      {{ summary.cycle_label }} ·
+      {% if summary.tracking_window_label %}Window: {{ summary.tracking_window_label }} · {% endif %}{{ summary.cycle_label }} ·
       {% if summary.paced_utilization_pct is not None %}
         Pace {{ summary.paced_utilization_pct }}% vs. plan ·
       {% endif %}
@@ -34,7 +34,7 @@
   <div class="meter-block" aria-label="Promise versus actual usage">
     <div class="meter-meta">
       {% if summary.promised_uses %}
-        <span>Planned: {{ summary.promised_uses }} days/month · Actual: {{ summary.actual_uses }}</span>
+        <span>Planned: {{ summary.promised_uses }} days{% if not summary.tracking_window_label %}/month{% endif %} · Actual: {{ summary.actual_uses }}</span>
         <span><strong>{{ summary.utilization_pct }}%</strong></span>
       {% else %}
         <span>Actual uses: {{ summary.actual_uses }} · Monthly goal: Not sure yet</span>

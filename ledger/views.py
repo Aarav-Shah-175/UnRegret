@@ -9,8 +9,10 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from accounts.models import UserProfile
 from accounts.services import get_or_create_profile
 from ai.services import answer_or_phrase_for_summary
 from engine import get_role_config
@@ -25,6 +27,7 @@ from ledger.models import Commitment, PromisePlan
 from ledger.services import (
     close_commitment,
     create_commitment_for_user,
+    delete_commitment_for_user,
     delete_usage_event,
     get_upcoming_timeline,
     get_user_commitment_or_404,
@@ -357,6 +360,42 @@ def commitment_close_view(request: HttpRequest, pk: int) -> HttpResponse:
             f"Marked {commitment.merchant} as Renewed.",
         )
     return redirect("ledger:detail", pk=commitment.pk)
+
+
+@login_required
+@require_POST
+def commitment_delete_view(request: HttpRequest, pk: int) -> HttpResponse:
+    """Permanently delete a commitment owned strictly by request.user."""
+    merchant = delete_commitment_for_user(request.user, pk)
+    messages.success(request, f"Deleted {merchant} from your ledger.")
+    return redirect("ledger:list")
+
+
+@login_required
+@require_POST
+def commitment_period_mode_view(request: HttpRequest) -> HttpResponse:
+    """Switch how tracking windows divide periods (calendar month vs billing cycle)."""
+    profile = get_or_create_profile(request.user)
+    raw_mode = request.POST.get("period_tracking_mode", "")
+    if raw_mode in (
+        UserProfile.PeriodMode.CALENDAR_MONTH,
+        UserProfile.PeriodMode.BILLING_CYCLE,
+    ):
+        profile.period_tracking_mode = raw_mode
+        profile.save(update_fields=["period_tracking_mode", "updated_at"])
+        label = (
+            "by subscription cycle start date"
+            if raw_mode == UserProfile.PeriodMode.BILLING_CYCLE
+            else "by calendar month"
+        )
+        messages.info(request, f"Updated tracking window calculation ({label}).")
+
+    next_url = request.POST.get("next", "")
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(next_url)
+    return redirect("ledger:list")
 
 
 @login_required

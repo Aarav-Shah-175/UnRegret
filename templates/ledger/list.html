@@ -59,6 +59,30 @@
     <p class="hint" style="margin-block-start: 0.5rem;">{{ role_config.tone_note }}</p>
   {% endif %}
 
+  <form method="post" action="{% url 'ledger:period_mode' %}" class="chip-group" aria-label="Divide tracking period by" style="margin-block-start: 0.75rem; align-items: center;">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <span class="hint" style="font-weight: 600;">Tracking window:</span>
+    <button
+      type="submit"
+      name="period_tracking_mode"
+      value="calendar_month"
+      class="chip {% if profile.period_tracking_mode != 'billing_cycle' %}chip-active{% endif %}"
+      aria-pressed="{% if profile.period_tracking_mode != 'billing_cycle' %}true{% else %}false{% endif %}"
+    >
+      Calendar month
+    </button>
+    <button
+      type="submit"
+      name="period_tracking_mode"
+      value="billing_cycle"
+      class="chip {% if profile.period_tracking_mode == 'billing_cycle' %}chip-active{% endif %}"
+      aria-pressed="{% if profile.period_tracking_mode == 'billing_cycle' %}true{% else %}false{% endif %}"
+    >
+      By cycle start &amp; duration
+    </button>
+  </form>
+
   <div class="stack" style="margin-block-start: 1.25rem;">
     {% if summaries %}
       <div class="card-grid">

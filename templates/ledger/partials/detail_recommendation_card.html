@@ -1,9 +1,11 @@
 <section id="detail-recommendation-card" class="card {% if summary.recommendation.action == 'renew' %}card-green{% elif summary.recommendation.action in 'cancel,pause' %}card-coral{% endif %}" aria-labelledby="rec-heading" {% if hx_oob %}hx-swap-oob="outerHTML"{% endif %}>
   <div class="meta-row">
     <h2 id="rec-heading">Recommendation: {{ summary.recommendation.action_label }}</h2>
-    <span class="badge {% if summary.recommendation.money_impact_kind == 'spent' %}badge-good{% else %}badge-regret{% endif %}">
+    <span class="badge {% if summary.recommendation.money_impact_kind == 'spent' %}badge-good{% elif summary.recommendation.money_impact_kind == 'budget' %}badge-okay{% else %}badge-regret{% endif %}">
       {% if summary.recommendation.money_impact_kind == "spent" %}
         Keep {{ summary.money_impact_formatted }}/mo
+      {% elif summary.recommendation.money_impact_kind == "budget" %}
+        Need +{{ summary.money_impact_formatted }}/mo budget
       {% else %}
         Potential {{ summary.money_impact_formatted }}/mo saved
       {% endif %}

@@ -208,3 +208,76 @@ def test_template_buddy_notes_use_real_numbers_and_guardrails() -> None:
         merchant="CityFit Gym",
     )
     assert "someone you trust" in support.lower()
+
+
+def test_budget_alignment_raises_budget_when_used_and_flags_regret_when_underused() -> None:
+    """Over-budget items recommend Raise budget if actively used, or Cancel/Regret otherwise."""
+    employee = get_role_config("employee")
+    budget = Decimal("2000.00")
+    expensive = Decimal("3000.00")
+
+    used_worth = compute_worth_score(
+        utilization=0.9,
+        cost_per_use=Decimal("250.00"),
+        actual_uses=10,
+        role_config=employee,
+        monthly_cost=expensive,
+        monthly_budget=budget,
+    )
+    assert used_worth.verdict == "okay"
+    assert used_worth.verdict_label == "Over budget"
+
+    used_rec = recommend_renewal_action(
+        0.9,
+        used_worth.worth_score,
+        role_config=employee,
+        days_to_deadline=12,
+        monthly_cost=expensive,
+        actual_uses=10,
+        merchant="Executive Club",
+        monthly_budget=budget,
+    )
+    assert used_rec.action == "adjust_budget"
+    assert used_rec.action_label == "Raise budget"
+    assert used_rec.money_impact_kind == "budget"
+    assert used_rec.money_impact_amount == Decimal("1000.00")
+
+    unused_worth = compute_worth_score(
+        utilization=0.1,
+        cost_per_use=Decimal("3000.00"),
+        actual_uses=1,
+        role_config=employee,
+        monthly_cost=expensive,
+        monthly_budget=budget,
+    )
+    assert unused_worth.verdict == "regret"
+    assert unused_worth.verdict_label == "Regret"
+    assert unused_worth.worth_score <= 0.35
+
+    unused_rec = recommend_renewal_action(
+        0.1,
+        unused_worth.worth_score,
+        role_config=employee,
+        days_to_deadline=12,
+        monthly_cost=expensive,
+        actual_uses=1,
+        merchant="Executive Club",
+        monthly_budget=budget,
+    )
+    assert unused_rec.action == "cancel"
+    assert unused_rec.action_label == "Cancel"
+    assert unused_rec.money_impact_kind == "saved"
+
+    combined_rec = recommend_renewal_action(
+        0.85,
+        0.78,
+        role_config=employee,
+        days_to_deadline=12,
+        monthly_cost=Decimal("1200.00"),
+        actual_uses=9,
+        merchant="CityFit Gym",
+        monthly_budget=budget,
+        total_active_spend=Decimal("3200.00"),
+    )
+    assert combined_rec.action == "renew"
+    assert "exceed your" in combined_rec.reason

@@ -61,18 +61,29 @@
             You stay in full control — {{ app_name }} never auto-cancels subscriptions.
           </p>
         </div>
-        {% if commitment.status == "cancelled" or commitment.status == "renewed" %}
-          <a class="btn btn-secondary" href="{% url 'ledger:edit' commitment.pk %}">Update status in Edit</a>
-        {% else %}
+        <div class="btn-row">
+          {% if commitment.status == "cancelled" or commitment.status == "renewed" %}
+            <a class="btn btn-secondary" href="{% url 'ledger:edit' commitment.pk %}">Update status in Edit</a>
+          {% else %}
+            <button
+              type="button"
+              class="btn btn-secondary"
+              commandfor="close-commitment-dialog"
+              command="show-modal"
+            >
+              Mark renewed or cancelled
+            </button>
+          {% endif %}
           <button
             type="button"
-            class="btn btn-secondary"
-            commandfor="close-commitment-dialog"
+            class="btn btn-danger"
+            commandfor="delete-commitment-dialog"
             command="show-modal"
           >
-            Mark renewed or cancelled
+            {% include "partials/icon.html" with name="trash" size=16 %}
+            <span>Delete item</span>
           </button>
-        {% endif %}
+        </div>
       </div>
 
       <dialog id="close-commitment-dialog" class="card dialog-card" closedby="any" aria-labelledby="close-dialog-title">
@@ -91,6 +102,28 @@
             command="close"
           >
             Keep active
+          </button>
+        </form>
+      </dialog>
+
+      <dialog id="delete-commitment-dialog" class="card dialog-card" closedby="any" aria-labelledby="delete-dialog-title">
+        <h2 id="delete-dialog-title">Delete {{ commitment.merchant }} from ledger?</h2>
+        <p class="hint">
+          This permanently removes {{ commitment.merchant }} along with its usage goals and check-in history from your ledger.
+        </p>
+        <form method="post" action="{% url 'ledger:delete' commitment.pk %}" class="btn-row" style="margin-block-start: 1rem;">
+          {% csrf_token %}
+          <button class="btn btn-coral" type="submit">
+            {% include "partials/icon.html" with name="trash" size=16 %}
+            <span>Delete permanently</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost"
+            commandfor="delete-commitment-dialog"
+            command="close"
+          >
+            Keep item
           </button>
         </form>
       </dialog>

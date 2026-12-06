@@ -39,6 +39,9 @@
     <span><strong>{{ s.amount_formatted }}</strong> / {{ s.commitment.get_billing_cycle_display|lower }}</span>
     <span class="hint">{{ s.cost_per_use_formatted }} per use · Worth {{ s.worth.worth_score|floatformat:2 }} · {% if s.cycle_label %}{{ s.cycle_label }}{% if s.paced_utilization_pct is not None %} ({{ s.paced_utilization_pct }}% pace){% endif %} · {% endif %}{{ s.recommendation.action_label }}</span>
   </div>
+  {% if s.tracking_window_label %}
+    <div class="hint" style="margin-block-start: 0.25rem;">Cycle window: {{ s.tracking_window_label }}</div>
+  {% endif %}
 
   {% if s.student_plan_hint %}
     <p class="hint" style="margin-block-start: 0.5rem; margin-block-end: 0;">{{ s.student_plan_hint }}</p>

@@ -215,3 +215,77 @@ def test_month_end_scheduler_creates_idempotent_monthly_report_notification() ->
     assert (
         Notification.objects.filter(user=user, kind=Notification.Kind.MONTHLY_REPORT).count() == 1
     )
+
+
+@pytest.mark.django_db
+@override_settings(AI_ENABLED=False, GMAIL_ENABLED=False)
+def test_reports_cycle_period_mode_budget_explanations_and_ratio_legend() -> None:
+    """Verify report period switcher, budget/ratio explanations, swatches legend, & over-budget."""
+    from reports.services import build_monthly_report
+
+    client, user = _signed_in_client("repcycle@example.com")
+    user.profile.monthly_budget = Decimal("2000.00")
+    user.profile.save(update_fields=["monthly_budget", "updated_at"])
+
+    # Item started mid-Nov (Nov 15): Nov+Dec events combine in billing_cycle mode
+    gym = Commitment.objects.create(
+        user=user,
+        merchant="CrossMonth Gym",
+        category="Fitness",
+        amount=Decimal("6000.00"),
+        billing_cycle=Commitment.BillingCycle.HALF_YEARLY,
+        cycle_start=date(2026, 11, 15),
+    )
+    PromisePlan.objects.create(commitment=gym, promised_uses_per_month=4)
+    UsageEvent.objects.create(commitment=gym, date=date(2026, 11, 20), count=3)
+    UsageEvent.objects.create(commitment=gym, date=date(2026, 12, 3), count=2)
+
+    # Expensive monthly sub over budget (₹3000 > ₹2000) actively used -> Raise budget
+    vip = Commitment.objects.create(
+        user=user,
+        merchant="VIP Lounge",
+        category="Membership",
+        amount=Decimal("3000.00"),
+        billing_cycle=Commitment.BillingCycle.MONTHLY,
+        cycle_start=date(2026, 12, 6),
+    )
+    PromisePlan.objects.create(commitment=vip, promised_uses_per_month=12)
+    UsageEvent.objects.create(commitment=vip, date=date(2026, 12, 6), count=4)
+
+    cal_rep = build_monthly_report(
+        user,
+        month_start=date(2026, 12, 1),
+        today=date(2026, 12, 7),
+        period_mode="calendar_month",
+    )
+    cal_by_name = {r.commitment.merchant: r for r in cal_rep.rows}
+    # Calendar December counts Dec only for CrossMonth Gym (2 uses) and prorates VIP (Dec 6->10)
+    assert cal_by_name["CrossMonth Gym"].actual_uses == 2
+    assert cal_by_name["VIP Lounge"].promised_uses == 10
+    assert cal_by_name["VIP Lounge"].recommendation.action == "adjust_budget"
+
+    cyc_rep = build_monthly_report(
+        user,
+        month_start=date(2026, 12, 1),
+        today=date(2026, 12, 7),
+        period_mode="billing_cycle",
+    )
+    cyc_by_name = {r.commitment.merchant: r for r in cyc_rep.rows}
+    # Cycle mode counts Nov 20 + Dec 3 = 5 uses and scales half-yearly target (4 * 6 = 24)
+    assert cyc_by_name["CrossMonth Gym"].actual_uses == 5
+    assert cyc_by_name["CrossMonth Gym"].promised_uses == 24
+    assert cyc_by_name["CrossMonth Gym"].window_label is not None
+
+    with patch("reports.services.timezone.localdate", return_value=date(2026, 12, 7)):
+        html = client.get("/reports/?month=2026-12&period=cycle").content.decode("utf-8")
+    assert "By cycle start" in html
+    assert "How these bars work:" in html
+    assert "Monthly Budget" in html
+    assert "Tracked Spend" in html
+    assert "After Suggested Changes" in html
+    assert 'class="ratio-legend"' in html
+    assert "legend-swatch ratio-seg-0" in html
+    assert "CrossMonth Gym" in html
+    assert "VIP Lounge" in html
+    assert "Raise budget" in html
+    assert "Leftover" in html

@@ -12,6 +12,12 @@
         <span>Cycle start</span>
         <strong>{% if commitment.cycle_start %}{{ commitment.cycle_start|date:"M d, Y" }}{% else %}Auto{% endif %}{% if summary.cycle_label %} ({{ summary.cycle_label }}){% endif %}</strong>
       </li>
+      {% if summary.tracking_window_label %}
+        <li class="meta-row">
+          <span>Active billing period</span>
+          <strong>{{ summary.tracking_window_label }}</strong>
+        </li>
+      {% endif %}
     {% endif %}
     <li class="meta-row">
       <span>Next payment date</span>

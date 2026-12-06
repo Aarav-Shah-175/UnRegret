@@ -10,6 +10,7 @@ from engine import (
     RoleConfig,
     compute_cost_per_use,
     compute_cycle_progress,
+    compute_cycle_window,
     compute_optimism_multiplier,
     compute_paced_cost_per_use,
     compute_paced_utilization,
@@ -19,6 +20,8 @@ from engine import (
     get_role_config,
     has_sufficient_pattern_data,
     normalize_monthly_cost,
+    prorate_calendar_month_target,
+    scale_promised_for_cycle,
 )
 
 
@@ -256,3 +259,51 @@ def test_compute_cycle_progress_and_day_paced_scoring() -> None:
     day15_worth = compute_worth_score(day15_pace, day15_cpu, actual_uses=4)
     assert day5_worth.verdict == "worth_it"
     assert day5_worth.worth_score > day15_worth.worth_score
+
+
+def test_half_yearly_cycle_windows_scaling_and_calendar_proration() -> None:
+    """Billing cycle windows cross calendar boundaries accurately; half-yearly scales by 6."""
+    assert normalize_monthly_cost(Decimal("6000.00"), "half_yearly") == Decimal("1000.00")
+    assert scale_promised_for_cycle(4, "half_yearly") == 24
+    assert scale_promised_for_cycle(12, "quarterly") == 36
+    assert scale_promised_for_cycle(10, "monthly") == 10
+
+    # Dec 7 with cycle_start Nov 15 -> Nov 15 .. Dec 14 active window (day 23 of 30)
+    cross_month = compute_cycle_window("monthly", date(2026, 12, 7), cycle_start=date(2026, 11, 15))
+    assert cross_month is not None
+    assert (cross_month.start_date, cross_month.end_date) == (
+        date(2026, 11, 15),
+        date(2026, 12, 14),
+    )
+    assert (cross_month.cycle_day, cross_month.cycle_length) == (23, 30)
+
+    # Dec 7 with Dec 6 cycle_start -> Dec 6 .. Jan 5 window (day 2 of 31)
+    dec_anchor = compute_cycle_window("monthly", date(2026, 12, 7), cycle_start=date(2026, 12, 6))
+    assert dec_anchor is not None
+    assert (dec_anchor.start_date, dec_anchor.end_date) == (date(2026, 12, 6), date(2027, 1, 5))
+    assert (dec_anchor.cycle_day, dec_anchor.cycle_length) == (2, 31)
+
+    # Looking backward before Dec 6 steps cleanly into Nov 6 .. Dec 5
+    prior_cycle = compute_cycle_window("monthly", date(2026, 11, 20), cycle_start=date(2026, 12, 6))
+    assert prior_cycle is not None
+    assert (prior_cycle.start_date, prior_cycle.end_date) == (date(2026, 11, 6), date(2026, 12, 5))
+
+    # Half-yearly cycle spans 6 calendar months cleanly
+    half_yr = compute_cycle_window("half_yearly", date(2026, 12, 7), cycle_start=date(2026, 7, 10))
+    assert half_yr is not None
+    assert (half_yr.start_date, half_yr.end_date) == (date(2026, 7, 10), date(2027, 1, 9))
+    assert half_yr.duration_months == 6.0
+
+    # Calendar month proration scales mid-month start down to achievable days
+    assert (
+        prorate_calendar_month_target(
+            12, date(2026, 12, 1), date(2026, 12, 31), cycle_start=date(2026, 12, 6)
+        )
+        == 10
+    )
+    assert (
+        prorate_calendar_month_target(
+            12, date(2026, 12, 1), date(2026, 12, 31), cycle_start=date(2026, 11, 15)
+        )
+        == 12
+    )

@@ -200,6 +200,7 @@ def settings_view(request: HttpRequest) -> HttpResponse:
                 "monthly_budget": profile.monthly_budget,
                 "purposes": profile.purposes,
                 "check_in_frequency": profile.check_in_frequency,
+                "period_tracking_mode": profile.period_tracking_mode,
                 "custom_check_in_days": profile.custom_check_in_days,
                 "quiet_hours_start": profile.quiet_hours_start,
                 "quiet_hours_end": profile.quiet_hours_end,

@@ -206,6 +206,19 @@ def _extract_cycle(text: str) -> str:
     lower = text.lower()
     if any(k in lower for k in ("/wk", "per week", "weekly", "every week")):
         return "weekly"
+    if any(
+        k in lower
+        for k in (
+            "half yearly",
+            "half-yearly",
+            "halfyearly",
+            "semi-annual",
+            "semiannual",
+            "6 months",
+            "every 6 months",
+        )
+    ):
+        return "half_yearly"
     if any(k in lower for k in ("quarterly", "every 3 months", "3 months", "/quarter")):
         return "quarterly"
     if any(

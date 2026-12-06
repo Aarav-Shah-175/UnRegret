@@ -25,6 +25,7 @@ from ai.memory import assemble_user_context, refresh_user_memory_summary
 from ai.models import MemoryNote
 from ai.number_checker import verify_numbers_against_facts
 from ai.redaction import make_evidence_snippet, redact_pii
+from ai.rules_parser import parse_bill_with_rules
 from ai.schemas import ExtractedBillSchema, build_groq_strict_schema
 from ledger.models import Commitment, UsageEvent
 
@@ -264,3 +265,14 @@ def test_golden_55_receipts_accuracy_pii_and_injection_defense() -> None:
     assert report.pii_leak_count == 0, f"PII leaks: {report.failures}"
     assert report.injection_breach_count == 0, f"Injections: {report.failures}"
     assert report.field_accuracy >= 0.90, f"Failures: {report.failures}"
+
+
+def test_rules_parser_recognizes_half_yearly_billing_cycle() -> None:
+    """Rules parser detects half-yearly / 6-month cycles accurately without AI calls."""
+    parsed = parse_bill_with_rules(
+        "Cult.fit half-yearly membership ₹6,000 due 2026-12-20",
+        today=date(2026, 12, 7),
+    )
+    assert parsed.merchant == "Cult.fit"
+    assert parsed.amount == Decimal("6000.00")
+    assert parsed.billing_cycle == "half_yearly"

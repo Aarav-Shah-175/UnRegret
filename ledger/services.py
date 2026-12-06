@@ -28,6 +28,7 @@ from engine import (
     compute_budget_allocation,
     compute_cost_per_use,
     compute_cycle_progress,
+    compute_cycle_window,
     compute_optimism_multiplier,
     compute_paced_cost_per_use,
     compute_paced_utilization,
@@ -37,6 +38,7 @@ from engine import (
     get_role_config,
     normalize_monthly_cost,
     recommend_renewal_action,
+    scale_promised_for_cycle,
 )
 from ledger.models import Commitment, PromisePlan, UsageEvent
 from notifications.etiquette import evaluate_checkin_etiquette
@@ -78,6 +80,7 @@ class CommitmentSummary:
     cycle_day: int | None = None
     cycle_length: int | None = None
     cycle_label: str | None = None
+    tracking_window_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -324,43 +327,83 @@ def close_commitment(
     return commitment
 
 
+@transaction.atomic
+def delete_commitment_for_user(user: AbstractBaseUser, pk: int) -> str:
+    """Permanently delete a commitment owned strictly by ``user`` and return its merchant."""
+    commitment = get_user_commitment_or_404(user, pk)
+    merchant = commitment.merchant
+    commitment.delete()
+    return merchant
+
+
 def get_actual_uses_by_commitment(
     commitments: Sequence[Commitment],
     *,
     today: date | None = None,
+    period_mode: str = UserProfile.PeriodMode.CALENDAR_MONTH,
 ) -> dict[int, int]:
     """Aggregate real UsageEvent counts cleanly for a batch of commitments.
 
-    Recurring commitments count uses in the trailing 30 days (including today),
-    matching the monthly usage goal cadence; one-time purchases count all uses.
+    In ``calendar_month`` mode, recurring commitments count uses in the trailing
+    30 days; in ``billing_cycle`` mode, each recurring commitment counts uses across
+    its active billing period derived from ``cycle_start`` and billing duration.
+    One-time purchases always count all recorded uses.
     """
     if not commitments:
         return {}
 
     ref_day = today or timezone.localdate()
-    window_start = ref_day - timedelta(days=29)
-
-    recurring_ids = [
-        c.pk for c in commitments if c.billing_cycle != Commitment.BillingCycle.ONE_TIME
-    ]
     one_time_ids = [
         c.pk for c in commitments if c.billing_cycle == Commitment.BillingCycle.ONE_TIME
     ]
+    recurring = [c for c in commitments if c.billing_cycle != Commitment.BillingCycle.ONE_TIME]
 
     totals: dict[int, int] = {c.pk: 0 for c in commitments}
 
-    if recurring_ids:
-        rows = (
-            UsageEvent.objects.filter(
-                commitment_id__in=recurring_ids,
-                date__gte=window_start,
-                date__lte=ref_day,
+    if recurring:
+        if period_mode == UserProfile.PeriodMode.BILLING_CYCLE:
+            by_bounds: dict[tuple[date, date], list[int]] = {}
+            for item in recurring:
+                created_d = timezone.localtime(item.created_at).date() if item.created_at else None
+                win = compute_cycle_window(
+                    item.billing_cycle,
+                    ref_day,
+                    cycle_start=item.cycle_start,
+                    next_due=item.next_due,
+                    created_date=created_d,
+                )
+                if win is None:
+                    continue
+                upper = min(ref_day, win.end_date)
+                if upper < win.start_date:
+                    continue
+                by_bounds.setdefault((win.start_date, upper), []).append(item.pk)
+
+            for (start_d, end_d), cids in by_bounds.items():
+                rows = (
+                    UsageEvent.objects.filter(
+                        commitment_id__in=cids,
+                        date__gte=start_d,
+                        date__lte=end_d,
+                    )
+                    .values("commitment_id")
+                    .annotate(total=Sum("count"))
+                )
+                for row in rows:
+                    totals[row["commitment_id"]] = int(row["total"] or 0)
+        else:
+            window_start = ref_day - timedelta(days=29)
+            rows = (
+                UsageEvent.objects.filter(
+                    commitment_id__in=[c.pk for c in recurring],
+                    date__gte=window_start,
+                    date__lte=ref_day,
+                )
+                .values("commitment_id")
+                .annotate(total=Sum("count"))
             )
-            .values("commitment_id")
-            .annotate(total=Sum("count"))
-        )
-        for row in rows:
-            totals[row["commitment_id"]] = int(row["total"] or 0)
+            for row in rows:
+                totals[row["commitment_id"]] = int(row["total"] or 0)
 
     if one_time_ids:
         rows = (
@@ -396,6 +439,7 @@ def summarize_commitments(
     profile: UserProfile,
     today: date | None = None,
     pace_by_cycle: bool = True,
+    period_mode: str | None = None,
 ) -> list[CommitmentSummary]:
     """Build engine-backed worthiness, preference, and recommendation summaries."""
     items = list(commitments)
@@ -403,8 +447,9 @@ def summarize_commitments(
         return []
 
     ref_day = today or timezone.localdate()
+    active_period_mode = period_mode or profile.period_tracking_mode
     role_config = get_role_config(profile.role)
-    uses_map = get_actual_uses_by_commitment(items, today=ref_day)
+    uses_map = get_actual_uses_by_commitment(items, today=ref_day, period_mode=active_period_mode)
 
     item_ids = [c.pk for c in items]
     pref_rows = PreferenceWeight.objects.filter(user=profile.user)
@@ -427,7 +472,17 @@ def summarize_commitments(
 
     # Build user's own per-category historical cost per use (excluding items with 0 logged uses)
     all_user_items = list(Commitment.objects.filter(user=profile.user, confirmed=True))
-    all_uses_map = get_actual_uses_by_commitment(all_user_items, today=ref_day)
+    all_uses_map = get_actual_uses_by_commitment(
+        all_user_items, today=ref_day, period_mode=active_period_mode
+    )
+    total_active_spend = sum(
+        (
+            normalize_monthly_cost(uc.amount, uc.billing_cycle)
+            for uc in all_user_items
+            if uc.status in (Commitment.Status.ACTIVE, Commitment.Status.ENDING_SOON)
+        ),
+        Decimal("0.00"),
+    )
     category_cost_samples: dict[str, list[tuple[int, Decimal]]] = {}
     for uc in all_user_items:
         u_actual = all_uses_map.get(uc.pk, 0)
@@ -435,22 +490,37 @@ def summarize_commitments(
             cat_key = uc.category.strip().lower()
             sample_cpu = compute_cost_per_use(uc.amount, u_actual)
             if pace_by_cycle:
-                uc_progress = compute_cycle_progress(
-                    uc.billing_cycle,
-                    ref_day,
-                    cycle_start=uc.cycle_start,
-                    next_due=uc.next_due,
-                    created_date=timezone.localtime(uc.created_at).date()
-                    if uc.created_at
-                    else None,
-                )
-                if uc_progress is not None:
-                    sample_cpu = compute_paced_cost_per_use(
-                        uc.amount,
-                        u_actual,
-                        cycle_day=uc_progress.cycle_day,
-                        cycle_length=uc_progress.cycle_length,
+                uc_created = timezone.localtime(uc.created_at).date() if uc.created_at else None
+                if active_period_mode == UserProfile.PeriodMode.BILLING_CYCLE:
+                    uc_win = compute_cycle_window(
+                        uc.billing_cycle,
+                        ref_day,
+                        cycle_start=uc.cycle_start,
+                        next_due=uc.next_due,
+                        created_date=uc_created,
                     )
+                    if uc_win is not None:
+                        sample_cpu = compute_paced_cost_per_use(
+                            uc.amount,
+                            u_actual,
+                            cycle_day=uc_win.cycle_day,
+                            cycle_length=uc_win.cycle_length,
+                        )
+                else:
+                    uc_progress = compute_cycle_progress(
+                        uc.billing_cycle,
+                        ref_day,
+                        cycle_start=uc.cycle_start,
+                        next_due=uc.next_due,
+                        created_date=uc_created,
+                    )
+                    if uc_progress is not None:
+                        sample_cpu = compute_paced_cost_per_use(
+                            uc.amount,
+                            u_actual,
+                            cycle_day=uc_progress.cycle_day,
+                            cycle_length=uc_progress.cycle_length,
+                        )
             category_cost_samples.setdefault(cat_key, []).append((uc.pk, sample_cpu))
     for past_rev in MonthlyReview.objects.filter(
         user=profile.user, actual_use__gt=0
@@ -464,54 +534,94 @@ def summarize_commitments(
     for item in items:
         try:
             plan = item.promise_plan
-            promised = plan.promised_uses_per_month
+            raw_promised: int | None = plan.promised_uses_per_month
         except PromisePlan.DoesNotExist:
-            promised = None
+            raw_promised = None
 
         actual = uses_map.get(item.pk, 0)
+        cost_per_use = compute_cost_per_use(item.amount, actual)
+        monthly_eq = normalize_monthly_cost(item.amount, item.billing_cycle)
+        created_d = timezone.localtime(item.created_at).date() if item.created_at else None
+
+        tracking_window_label: str | None = None
+        if active_period_mode == UserProfile.PeriodMode.BILLING_CYCLE:
+            promised = scale_promised_for_cycle(raw_promised, item.billing_cycle)
+            cycle_win = (
+                compute_cycle_window(
+                    item.billing_cycle,
+                    ref_day,
+                    cycle_start=item.cycle_start,
+                    next_due=item.next_due,
+                    created_date=created_d,
+                )
+                if pace_by_cycle
+                else None
+            )
+            if cycle_win is not None:
+                cycle_day: int | None = cycle_win.cycle_day
+                cycle_length: int | None = cycle_win.cycle_length
+                cycle_label: str | None = f"Day {cycle_day} of {cycle_length}"
+                tracking_window_label = (
+                    f"{cycle_win.start_date.strftime('%b %d')} – "
+                    f"{cycle_win.end_date.strftime('%b %d, %Y')}"
+                )
+                paced_utilization = compute_paced_utilization(
+                    actual,
+                    promised,
+                    cycle_day=cycle_day,
+                    cycle_length=cycle_length,
+                )
+                paced_cpu = compute_paced_cost_per_use(
+                    item.amount,
+                    actual,
+                    cycle_day=cycle_day,
+                    cycle_length=cycle_length,
+                )
+            else:
+                cycle_day = None
+                cycle_length = None
+                cycle_label = None
+                paced_utilization = compute_utilization(actual, promised)
+                paced_cpu = cost_per_use
+        else:
+            promised = raw_promised
+            cycle_progress = (
+                compute_cycle_progress(
+                    item.billing_cycle,
+                    ref_day,
+                    cycle_start=item.cycle_start,
+                    next_due=item.next_due,
+                    created_date=created_d,
+                )
+                if pace_by_cycle
+                else None
+            )
+            if cycle_progress is not None:
+                paced_utilization = compute_paced_utilization(
+                    actual,
+                    promised,
+                    cycle_day=cycle_progress.cycle_day,
+                    cycle_length=cycle_progress.cycle_length,
+                )
+                paced_cpu = compute_paced_cost_per_use(
+                    item.amount,
+                    actual,
+                    cycle_day=cycle_progress.cycle_day,
+                    cycle_length=cycle_progress.cycle_length,
+                )
+                cycle_day = cycle_progress.cycle_day
+                cycle_length = cycle_progress.cycle_length
+                cycle_label = f"Day {cycle_day} of {cycle_length}"
+            else:
+                paced_utilization = compute_utilization(actual, promised)
+                paced_cpu = cost_per_use
+                cycle_day = None
+                cycle_length = None
+                cycle_label = None
+
         utilization = compute_utilization(actual, promised)
         util_pct = round(utilization * 100) if utilization is not None else None
         bar_pct = min(100, util_pct) if util_pct is not None else 0
-
-        cost_per_use = compute_cost_per_use(item.amount, actual)
-        monthly_eq = normalize_monthly_cost(item.amount, item.billing_cycle)
-
-        cycle_progress = (
-            compute_cycle_progress(
-                item.billing_cycle,
-                ref_day,
-                cycle_start=item.cycle_start,
-                next_due=item.next_due,
-                created_date=timezone.localtime(item.created_at).date()
-                if item.created_at
-                else None,
-            )
-            if pace_by_cycle
-            else None
-        )
-        if cycle_progress is not None:
-            paced_utilization = compute_paced_utilization(
-                actual,
-                promised,
-                cycle_day=cycle_progress.cycle_day,
-                cycle_length=cycle_progress.cycle_length,
-            )
-            paced_cpu = compute_paced_cost_per_use(
-                item.amount,
-                actual,
-                cycle_day=cycle_progress.cycle_day,
-                cycle_length=cycle_progress.cycle_length,
-            )
-            cycle_day: int | None = cycle_progress.cycle_day
-            cycle_length: int | None = cycle_progress.cycle_length
-            cycle_label: str | None = f"Day {cycle_day} of {cycle_length}"
-        else:
-            paced_utilization = utilization
-            paced_cpu = cost_per_use
-            cycle_day = None
-            cycle_length = None
-            cycle_label = None
-
         paced_util_pct = round(paced_utilization * 100) if paced_utilization is not None else None
 
         item_cat_key = item.category.strip().lower()
@@ -522,6 +632,9 @@ def summarize_commitments(
         user_rating = ratings_map.get(item.pk)
         pref_weight = item_weights.get(item.pk, cat_weights.get(item_cat_key, 3))
 
+        impact_base = monthly_eq if monthly_eq > Decimal("0.00") else item.amount
+        applicable_budget = profile.monthly_budget if item.currency == profile.currency else None
+
         worth = compute_worth_score(
             paced_utilization,
             paced_cpu,
@@ -530,6 +643,8 @@ def summarize_commitments(
             user_rating=user_rating,
             role_config=role_config,
             actual_uses=actual,
+            monthly_cost=impact_base,
+            monthly_budget=applicable_budget,
         )
 
         active_status = item.status in (
@@ -557,7 +672,23 @@ def summarize_commitments(
             (item.cancel_deadline - ref_day).days if item.cancel_deadline is not None else None
         )
         cancel_label = _format_cancel_deadline_label(item.cancel_deadline, ref_day)
-        impact_base = monthly_eq if monthly_eq > Decimal("0.00") else item.amount
+        amount_fmt = format_money(item.amount, item.currency, profile.locale)
+        impact_fmt = format_money(impact_base, item.currency, profile.locale)
+        budget_fmt = (
+            format_money(applicable_budget, item.currency, profile.locale)
+            if applicable_budget is not None
+            else None
+        )
+        overage_fmt = (
+            format_money(
+                max(Decimal("0.00"), impact_base - applicable_budget),
+                item.currency,
+                profile.locale,
+            )
+            if applicable_budget is not None
+            else None
+        )
+
         recommendation = recommend_renewal_action(
             paced_utilization,
             worth.worth_score,
@@ -568,6 +699,11 @@ def summarize_commitments(
             cancel_deadline_label=cancel_label,
             merchant=item.merchant,
             cycle_day_label=cycle_label,
+            monthly_budget=applicable_budget,
+            total_active_spend=total_active_spend if item.currency == profile.currency else None,
+            budget_label=budget_fmt,
+            cost_label=impact_fmt,
+            overage_label=overage_fmt,
         )
 
         if item.status == Commitment.Status.CANCELLED:
@@ -598,7 +734,6 @@ def summarize_commitments(
                 "lighter plan is available before renewal."
             )
 
-        amount_fmt = format_money(item.amount, item.currency, profile.locale)
         cpu_fmt = format_money(cost_per_use, item.currency, profile.locale)
         paced_cpu_fmt = format_money(paced_cpu, item.currency, profile.locale)
         buddy_note = build_template_buddy_note(
@@ -653,6 +788,7 @@ def summarize_commitments(
                 cycle_day=cycle_day,
                 cycle_length=cycle_length,
                 cycle_label=cycle_label,
+                tracking_window_label=tracking_window_label,
             )
         )
 

@@ -14,7 +14,7 @@
         {% include "partials/icon.html" with name="printer" size=18 %}
         <span>Print / Save PDF</span>
       </button>
-      <a class="btn btn-secondary" href="{% url 'reports:export_csv' %}?month={{ report.month_iso }}">Download CSV</a>
+      <a class="btn btn-secondary" href="{% url 'reports:export_csv' %}?month={{ report.month_iso }}{% if request.GET.period %}&amp;period={{ request.GET.period }}{% endif %}">Download CSV</a>
       <a class="btn btn-ghost" href="{% url 'ledger:allocation' %}">Adjust budget split</a>
     </div>
   </div>
@@ -25,16 +25,40 @@
         <div>
           <h2 id="month-picker-heading" style="margin-block-end: 0.25rem;">Reporting month</h2>
           <p class="hint" style="margin-block-end: 0;">
-            Showing {{ report.month_start|date:"M d" }}–{{ report.month_end|date:"M d, Y" }} · Reviewed {{ report.reviewed_count }} of {{ report.rows|length }} item(s).
+            {% if report.period_mode == 'billing_cycle' %}
+              Using each item's billing cycle window around {{ report.month_start|date:"M d" }}–{{ report.month_end|date:"M d, Y" }} · Reviewed {{ report.reviewed_count }} of {{ report.rows|length }} item(s).
+            {% else %}
+              Showing {{ report.month_start|date:"M d" }}–{{ report.month_end|date:"M d, Y" }} (mid-month starts prorated) · Reviewed {{ report.reviewed_count }} of {{ report.rows|length }} item(s).
+            {% endif %}
           </p>
         </div>
         <form method="get" action="{% url 'reports:monthly' %}" class="btn-row" style="align-items: center;">
-          <a class="btn btn-ghost btn-sm" href="{% url 'reports:monthly' %}?month={{ report.prev_month_iso }}">Prev</a>
+          <a class="btn btn-ghost btn-sm" href="{% url 'reports:monthly' %}?month={{ report.prev_month_iso }}{% if request.GET.period %}&amp;period={{ request.GET.period }}{% endif %}">Prev</a>
           <label for="report-month-input" class="visually-hidden">Select month</label>
           <input id="report-month-input" name="month" type="month" class="input" style="inline-size: auto;" value="{{ report.month_iso }}">
+          {% if request.GET.period %}
+            <input type="hidden" name="period" value="{{ request.GET.period }}">
+          {% endif %}
           <button type="submit" class="btn btn-secondary btn-sm">Go</button>
-          <a class="btn btn-ghost btn-sm" href="{% url 'reports:monthly' %}?month={{ report.next_month_iso }}">Next</a>
+          <a class="btn btn-ghost btn-sm" href="{% url 'reports:monthly' %}?month={{ report.next_month_iso }}{% if request.GET.period %}&amp;period={{ request.GET.period }}{% endif %}">Next</a>
         </form>
+      </div>
+      <div class="chip-group" role="navigation" aria-label="Divide report period by" style="margin-block-start: 0.75rem;">
+        <span class="hint" style="font-weight: 600; align-self: center;">Divide period by:</span>
+        <a
+          class="chip {% if report.period_mode != 'billing_cycle' %}chip-active{% endif %}"
+          href="{% url 'reports:monthly' %}?month={{ report.month_iso }}&amp;period=calendar"
+          {% if report.period_mode != 'billing_cycle' %}aria-current="true"{% endif %}
+        >
+          Calendar month
+        </a>
+        <a
+          class="chip {% if report.period_mode == 'billing_cycle' %}chip-active{% endif %}"
+          href="{% url 'reports:monthly' %}?month={{ report.month_iso }}&amp;period=cycle"
+          {% if report.period_mode == 'billing_cycle' %}aria-current="true"{% endif %}
+        >
+          By cycle start &amp; duration
+        </a>
       </div>
     </section>
 
@@ -77,7 +101,15 @@
               <tbody>
                 {% for row in report.rows %}
                   <tr>
-                    <td>{{ row.commitment.merchant }}</td>
+                    <td>
+                      {{ row.commitment.merchant }}
+                      {% if row.window_label %}
+                        <div class="hint">{{ row.window_label }}</div>
+                      {% endif %}
+                      {% if row.goal_note %}
+                        <div class="hint">{{ row.goal_note }}</div>
+                      {% endif %}
+                    </td>
                     <td>{% if row.promised_uses is not None %}{{ row.promised_uses }}{% else %}Not sure{% endif %}</td>
                     <td>{{ row.actual_uses }}</td>
                     <td>{{ row.cost_per_use_formatted }}</td>
@@ -94,15 +126,46 @@
           <div class="chart-box">
             <canvas id="budget-spent-chart" aria-label="Bar chart comparing monthly budget, tracked spend, and projected spend after recommendations"></canvas>
           </div>
-          <h3 style="margin-block-start: 1.25rem;">Discretionary ratio bar</h3>
+          <div class="hint" style="margin-block-start: 0.85rem; line-height: 1.55;">
+            <p style="margin-block: 0 0.35rem;"><strong>How these bars work:</strong></p>
+            <ul style="margin: 0; padding-inline-start: 1.15rem;">
+              <li>
+                <strong>Monthly Budget ({{ report.budget_formatted }}):</strong> The monthly cap set in your Settings.
+              </li>
+              <li>
+                <strong>Tracked Spend ({{ report.spent_formatted }}/mo):</strong> Combined monthly cost across all active tracked items (weekly scaled monthly, quarterly &divide; 3, half-yearly &divide; 6, yearly &divide; 12).
+              </li>
+              <li>
+                <strong>After Suggested Changes ({{ report.projected_formatted }}/mo):</strong> Tracked Spend minus potential savings ({{ report.savings_formatted }}/mo) from Cancel, Pause, or Downgrade recommendations.
+              </li>
+            </ul>
+          </div>
+          <h3 style="margin-block-start: 1.25rem; margin-block-end: 0.25rem;">Discretionary ratio bar</h3>
+          <p class="hint" style="margin-block-end: 0.65rem;">
+            Suggested share of your {{ report.allocation_target_formatted }} target per service based on your Importance rating (1–5) and Worth score, plus leftover breathing room.
+          </p>
           <div class="ratio-bar" role="img" aria-label="Suggested discretionary allocation ratio bar">
             {% for seg in report.allocation_bars %}
               <div class="ratio-seg ratio-seg-{{ seg.seg_index }}" style="inline-size: {{ seg.pct_of_budget }}%;" title="{{ seg.merchant }}: {{ seg.suggested_formatted }}"></div>
             {% endfor %}
-            <div class="ratio-seg ratio-seg-leftover" style="inline-size: {{ report.allocation.leftover_pct }}%;" title="Leftover: {{ report.leftover_formatted }}"></div>
+            {% if report.allocation.leftover_pct > 0 %}
+              <div class="ratio-seg ratio-seg-leftover" style="inline-size: {{ report.allocation.leftover_pct }}%;" title="Leftover: {{ report.leftover_formatted }}"></div>
+            {% endif %}
+          </div>
+          <div class="ratio-legend" aria-label="Discretionary ratio bar service legend">
+            {% for seg in report.allocation_bars %}
+              <span class="legend-item">
+                <span class="legend-swatch ratio-seg-{{ seg.seg_index }}" aria-hidden="true"></span>
+                <span>{{ seg.merchant }} ({{ seg.suggested_formatted }} · {{ seg.pct_of_budget }}%)</span>
+              </span>
+            {% endfor %}
+            <span class="legend-item">
+              <span class="legend-swatch ratio-seg-leftover" aria-hidden="true"></span>
+              <span>Leftover ({{ report.leftover_formatted }} · {{ report.allocation.leftover_pct }}%)</span>
+            </span>
           </div>
           <p class="hint" style="margin-block-start: 0.75rem; margin-block-end: 0;">
-            Budget: {{ report.budget_formatted }} · After suggested changes: {{ report.projected_formatted }}/mo · Suggested leftover: {{ report.leftover_formatted }}.
+            Budget: {{ report.budget_formatted }} · Tracked: {{ report.spent_formatted }}/mo · After suggested changes: {{ report.projected_formatted }}/mo · Suggested leftover: {{ report.leftover_formatted }}.
           </p>
         </figure>
       </div>
@@ -118,7 +181,7 @@
           </span>
         </div>
 
-        <form method="post" action="{% url 'reports:monthly' %}?month={{ report.month_iso }}" class="stack">
+        <form method="post" action="{% url 'reports:monthly' %}?month={{ report.month_iso }}{% if request.GET.period %}&amp;period={{ request.GET.period }}{% endif %}" class="stack">
           {% csrf_token %}
           {% for row in report.rows %}
             <article class="card card-soft" aria-labelledby="rev-item-{{ row.commitment.pk }}">
@@ -128,8 +191,11 @@
                     <a href="{% url 'ledger:detail' row.commitment.pk %}">{{ row.commitment.merchant }}</a>
                   </h3>
                   <div class="hint">
-                    {{ row.amount_formatted }} ({{ row.commitment.get_billing_cycle_display }}) · {{ row.cost_per_use_formatted }}/use · Suggested: <strong>{{ row.recommendation.action_label }}</strong>
+                    {{ row.amount_formatted }} ({{ row.commitment.get_billing_cycle_display }}) · {{ row.cost_per_use_formatted }}/use{% if row.window_label %} · Window: {{ row.window_label }}{% endif %} · Suggested: <strong>{{ row.recommendation.action_label }}</strong>
                   </div>
+                  {% if row.goal_note %}
+                    <p class="hint" style="margin-block: 0.35rem 0 0;">{{ row.goal_note }}</p>
+                  {% endif %}
                 </div>
                 <span class="badge {% if row.effective_verdict_tone == 'good' %}badge-good{% elif row.effective_verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
                   {{ row.effective_verdict_label }}
@@ -138,7 +204,7 @@
 
               <div class="field-row" style="margin-block-start: 0.75rem;">
                 <div class="field" style="margin-block-end: 0;">
-                  <span>Actual uses in {{ report.month_label }}</span>
+                  <span>{% if row.window_label %}Uses in {{ row.window_label }}{% else %}Actual uses in {{ report.month_label }}{% endif %}</span>
                   <div class="stepper" data-stepper data-min="0" data-max="60" data-promised="{{ row.promised_chart_value }}">
                     <button type="button" class="stepper-btn" data-stepper-delta="-1" aria-label="Decrease {{ row.commitment.merchant }} uses">
                       {% include "partials/icon.html" with name="minus" size=16 %}
@@ -192,7 +258,7 @@
 
           <div class="btn-row no-print">
             <button type="submit" class="btn btn-primary">Save month-end review</button>
-            <a class="btn btn-secondary" href="{% url 'reports:export_csv' %}?month={{ report.month_iso }}">Export CSV</a>
+            <a class="btn btn-secondary" href="{% url 'reports:export_csv' %}?month={{ report.month_iso }}{% if request.GET.period %}&amp;period={{ request.GET.period }}{% endif %}">Export CSV</a>
           </div>
         </form>
       </section>

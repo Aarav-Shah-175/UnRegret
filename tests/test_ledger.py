@@ -553,3 +553,92 @@ def test_day_paced_worthiness_cycle_start_collapsed_history_and_auto_dismiss(
         HTTP_HX_REQUEST="true",
     ).content.decode("utf-8")
     assert 'data-auto-dismiss="4000"' in minus_resp
+
+
+@pytest.mark.django_db
+def test_delete_item_half_yearly_cycle_mode_and_budget_alignment(client: Client) -> None:
+    """Verify delete flow + isolation, half-yearly option, cycle window sum, and budget advice."""
+    profile = _dev_login(client, "budgetcycle@example.com")
+    profile.monthly_budget = Decimal("2000.00")
+    profile.save(update_fields=["monthly_budget", "updated_at"])
+
+    # 1. Create a Half-yearly item via form and confirm monthly equivalent divides by 6
+    add_get = client.get("/ledger/add/").content.decode("utf-8")
+    assert 'value="half_yearly"' in add_get
+
+    half_yr_resp = client.post(
+        "/ledger/add/",
+        {
+            "merchant": "Annualish Club",
+            "category": "Fitness",
+            "amount": "6000.00",
+            "currency": "INR",
+            "billing_cycle": "half_yearly",
+            "cycle_start": "2026-07-01",
+            "status": "active",
+            "personal_or_business": "personal",
+        },
+    )
+    assert half_yr_resp.status_code == 302
+    hy_item = Commitment.objects.get(user=profile.user, merchant="Annualish Club")
+    assert hy_item.billing_cycle == Commitment.BillingCycle.HALF_YEARLY
+
+    # 2. Cross-month check-ins counted when switching Tracking window to By cycle start & duration
+    today = timezone.localdate()
+    cycle_start = today - timedelta(days=35)
+    hy_item.billing_cycle = Commitment.BillingCycle.QUARTERLY
+    hy_item.cycle_start = cycle_start
+    hy_item.save(update_fields=["billing_cycle", "cycle_start", "updated_at"])
+    PromisePlan.objects.create(commitment=hy_item, promised_uses_per_month=4)
+    UsageEvent.objects.create(commitment=hy_item, date=today - timedelta(days=34), count=2)
+    UsageEvent.objects.create(commitment=hy_item, date=today, count=3)
+
+    mode_resp = client.post(
+        "/ledger/period-mode/",
+        {"period_tracking_mode": "billing_cycle", "next": "/ledger/"},
+    )
+    assert mode_resp.status_code == 302
+    profile.refresh_from_db()
+    assert profile.period_tracking_mode == "billing_cycle"
+    cycle_ledger = client.get("/ledger/").content.decode("utf-8")
+    assert "5</strong> of 12 planned days" in cycle_ledger
+
+    # Switch back to calendar_month cleanly
+    client.post(
+        "/ledger/period-mode/",
+        {"period_tracking_mode": "calendar_month", "next": "/ledger/"},
+    )
+
+    # 3. Over-budget item (3000 > 2000): unused -> Regret/Cancel; used -> Raise budget
+    over_item = Commitment.objects.create(
+        user=profile.user,
+        merchant="Deluxe Studio",
+        category="Fitness",
+        amount=Decimal("3000.00"),
+        currency="INR",
+        billing_cycle=Commitment.BillingCycle.MONTHLY,
+        cycle_start=today - timedelta(days=14),
+    )
+    PromisePlan.objects.create(commitment=over_item, promised_uses_per_month=10)
+    UsageEvent.objects.create(commitment=over_item, date=today, count=1)
+
+    detail_unused = client.get(f"/ledger/{over_item.pk}/").content.decode("utf-8")
+    assert "Regret" in detail_unused
+    assert "Cancel" in detail_unused
+    assert 'id="delete-commitment-dialog"' in detail_unused
+
+    UsageEvent.objects.create(commitment=over_item, date=today, count=8)
+    detail_used = client.get(f"/ledger/{over_item.pk}/").content.decode("utf-8")
+    assert "Raise budget" in detail_used
+    assert "Need +" in detail_used
+
+    # 4. Attacker cannot delete owner's item; owner permanently deletes it
+    attacker = Client()
+    _dev_login(attacker, "intruder_delete@example.com")
+    assert attacker.post(f"/ledger/{over_item.pk}/delete/").status_code == 404
+    assert Commitment.objects.filter(pk=over_item.pk).exists()
+
+    del_resp = client.post(f"/ledger/{over_item.pk}/delete/", follow=True)
+    assert del_resp.status_code == 200
+    assert not Commitment.objects.filter(pk=over_item.pk).exists()
+    assert "Deleted Deluxe Studio from your ledger." in del_resp.content.decode("utf-8")

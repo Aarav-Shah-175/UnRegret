@@ -88,6 +88,16 @@
           </div>
         </div>
 
+        <div class="field">
+          <label for="{{ form.period_tracking_mode.id_for_label }}">{{ form.period_tracking_mode.label }}</label>
+          <span class="hint">Choose calendar months (Dec 1–31) or divide directly from each subscription's cycle start date and billing duration (so cycles like Nov 15–Dec 14 count both months cleanly).</span>
+          <select id="{{ form.period_tracking_mode.id_for_label }}" name="{{ form.period_tracking_mode.html_name }}">
+            {% for val, label in form.fields.period_tracking_mode.choices %}
+              <option value="{{ val }}" {% if form.period_tracking_mode.value == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
         <div class="field-row">
           <div class="field">
             <label for="{{ form.quiet_hours_start.id_for_label }}">{{ form.quiet_hours_start.label }}</label>

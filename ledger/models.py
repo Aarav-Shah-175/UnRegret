@@ -12,9 +12,10 @@ class Commitment(models.Model):
 
     class BillingCycle(models.TextChoices):
         MONTHLY = "monthly", "Monthly"
+        QUARTERLY = "quarterly", "Quarterly"
+        HALF_YEARLY = "half_yearly", "Half-yearly"
         YEARLY = "yearly", "Yearly"
         WEEKLY = "weekly", "Weekly"
-        QUARTERLY = "quarterly", "Quarterly"
         ONE_TIME = "one_time", "One-time"
 
     class Source(models.TextChoices):

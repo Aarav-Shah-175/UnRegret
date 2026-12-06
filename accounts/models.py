@@ -30,6 +30,10 @@ class UserProfile(models.Model):
         EUR = "EUR", "EUR (€)"
         GBP = "GBP", "GBP (£)"
 
+    class PeriodMode(models.TextChoices):
+        CALENDAR_MONTH = "calendar_month", "Calendar month (1st to end of month)"
+        BILLING_CYCLE = "billing_cycle", "Billing cycle window (cycle start date & duration)"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -61,6 +65,11 @@ class UserProfile(models.Model):
     age_confirmed = models.BooleanField(default=False)
     ask_less = models.BooleanField(default=False)
     email_reminders_enabled = models.BooleanField(default=True)
+    period_tracking_mode = models.CharField(
+        max_length=20,
+        choices=PeriodMode.choices,
+        default=PeriodMode.CALENDAR_MONTH,
+    )
     next_reminder_at = models.DateTimeField(null=True, blank=True)
     onboarding_completed = models.BooleanField(default=False)
     onboarding_step = models.PositiveSmallIntegerField(default=1)
