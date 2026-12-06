@@ -327,3 +327,127 @@ def test_full_ledger_flow_works_with_ai_and_gmail_disabled(client: Client) -> No
         == 302
     )
     assert client.get("/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_ledger_minus_subtract_and_undo_event_with_isolation(client: Client) -> None:
+    """Minus (-1), subtract count, and per-event Undo safely reduce uses and stay 404-isolated."""
+    profile = _dev_login(client, "minus@example.com")
+    item = Commitment.objects.create(
+        user=profile.user,
+        merchant="CityFit Gym",
+        category="Fitness",
+        amount=Decimal("1000.00"),
+        currency="INR",
+        billing_cycle="monthly",
+    )
+    PromisePlan.objects.create(commitment=item, promised_uses_per_month=10)
+
+    # Initial state (0 uses): ledger card renders disabled -1 button
+    ledger_html = client.get("/ledger/").content.decode("utf-8")
+    assert f'id="ledger-card-{item.pk}"' in ledger_html
+    assert 'value="minus"' in ledger_html
+
+    # Log +3 then +1 -> total 4 across two UsageEvents
+    client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "count", "count": "3", "surface": "detail"},
+    )
+    client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "yes", "surface": "detail"},
+    )
+    assert UsageEvent.objects.filter(commitment=item).count() == 2
+
+    # Minus -1 directly from the Ledger card via HTMX removes the +1 event cleanly
+    card_minus = client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "minus", "surface": "ledger_card"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert card_minus.status_code == 200
+    card_html = card_minus.content.decode("utf-8")
+    assert f'id="ledger-card-{item.pk}"' in card_html
+    assert "3</strong> of 10 planned days" in card_html
+    assert "30%" in card_html
+    assert "Removed 1 use for CityFit Gym." in card_html
+    assert UsageEvent.objects.filter(commitment=item).count() == 1
+
+    # Add +2 more (events: +3 and +2 -> 5 total), then subtract 4 across both rows (leaves 1)
+    client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "count", "count": "2", "surface": "detail"},
+    )
+    sub_resp = client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "subtract", "count": "4", "surface": "detail"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert sub_resp.status_code == 200
+    sub_html = sub_resp.content.decode("utf-8")
+    assert "1 / 10 days" in sub_html
+    assert "Removed 4 uses for CityFit Gym." in sub_html
+    assert UsageEvent.objects.filter(commitment=item).count() == 1
+    assert UsageEvent.objects.get(commitment=item).count == 1
+
+    # Removing last use leaves 0 uses cleanly; repeated minus never goes negative
+    zero_resp = client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "minus", "surface": "detail"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert zero_resp.status_code == 200
+    assert "0 / 10 days" in zero_resp.content.decode("utf-8")
+    assert UsageEvent.objects.filter(commitment=item).count() == 0
+
+    floor_resp = client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "minus", "surface": "detail"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert floor_resp.status_code == 200
+    assert "No logged uses left to remove" in floor_resp.content.decode("utf-8")
+
+    # Log +5 and undo that exact event row from Recent check-ins via HTMX
+    client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "count", "count": "5", "surface": "detail"},
+    )
+    ev = UsageEvent.objects.get(commitment=item)
+
+    # Attacker cannot subtract or delete another user's UsageEvent
+    attacker = Client()
+    _dev_login(attacker, "otherminus@example.com")
+    assert (
+        attacker.post(
+            f"/ledger/{item.pk}/checkin/", {"choice": "minus", "surface": "detail"}
+        ).status_code
+        == 404
+    )
+    assert (
+        attacker.post(
+            f"/ledger/{item.pk}/checkin/{ev.pk}/delete/",
+        ).status_code
+        == 404
+    )
+    assert UsageEvent.objects.filter(pk=ev.pk).exists()
+
+    undo_resp = client.post(
+        f"/ledger/{item.pk}/checkin/{ev.pk}/delete/",
+        HTTP_HX_REQUEST="true",
+    )
+    assert undo_resp.status_code == 200
+    undo_html = undo_resp.content.decode("utf-8")
+    assert 'id="detail-history-card"' in undo_html
+    assert 'id="checkin-card"' in undo_html
+    assert 'hx-swap-oob="outerHTML"' in undo_html
+    assert "0 / 10 days" in undo_html
+    assert not UsageEvent.objects.filter(pk=ev.pk).exists()
+
+    # Non-HTMX Ledger card POST redirects cleanly back to /ledger/
+    redir = client.post(
+        f"/ledger/{item.pk}/checkin/",
+        {"choice": "yes", "surface": "ledger_card"},
+    )
+    assert redir.status_code == 302
+    assert redir.url == "/ledger/"

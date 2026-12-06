@@ -122,22 +122,24 @@ class PromisePlanForm(forms.Form):
 
 
 class CheckinForm(forms.Form):
-    """POST validation for one-tap commitment check-ins."""
+    """POST validation for one-tap commitment check-ins and subtractions."""
 
     choice = forms.ChoiceField(
         choices=[
             ("yes", "Yes"),
             ("no", "No"),
             ("count", "How many times"),
+            ("minus", "Minus 1"),
+            ("subtract", "Subtract uses"),
             ("skip", "Skip for now"),
         ]
     )
     count = forms.IntegerField(required=False, min_value=1, max_value=60, initial=1)
 
     def clean(self) -> dict[str, object]:
-        """Default count to 1 when using the count mode if omitted."""
+        """Default count to 1 when using count or subtract mode if omitted."""
         cleaned = super().clean() or {}
-        if cleaned.get("choice") == "count" and not cleaned.get("count"):
+        if cleaned.get("choice") in ("count", "subtract") and not cleaned.get("count"):
             cleaned["count"] = 1
         return cleaned
 

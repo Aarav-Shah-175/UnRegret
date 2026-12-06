@@ -343,6 +343,26 @@
     });
   }
 
+  /* 10. Check-in count stepper (- / + around numeric input, safe across HTMX swaps) */
+  function initCountSteppers() {
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-count-step]");
+      if (!btn) return;
+      const group = btn.closest("[data-count-stepper]");
+      const input = group?.querySelector("input[type='number']");
+      if (!input) return;
+
+      const min = Number(input.getAttribute("min") ?? 1);
+      const max = Number(input.getAttribute("max") ?? 60);
+      const step = Number(btn.dataset.countStep || 0);
+      const current = Number(input.value || min);
+      const base = Number.isFinite(current) ? current : min;
+      const next = Math.max(min, Math.min(max, base + step));
+      input.value = String(next);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initOnboardingWizard();
     initWiredOnboardingChips();
@@ -353,5 +373,6 @@
     initPromiseGoalControls();
     initDialogFallback();
     initAccessibleValidation();
+    initCountSteppers();
   });
 })();

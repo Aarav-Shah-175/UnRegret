@@ -21,13 +21,36 @@
     </li>
   </ul>
 
+  {% if history_feedback_message %}
+    <p class="status-banner" role="status" aria-live="polite" style="margin-block-start: 0.75rem;">{{ history_feedback_message }}</p>
+  {% endif %}
+
   {% if recent_events %}
     <h3 style="margin-block-start: 1rem;">Recent check-ins</h3>
     <ul class="plain-list">
       {% for ev in recent_events %}
         <li class="meta-row">
           <span>{{ ev.date|date:"M d, Y" }}</span>
-          <span class="badge badge-good">+{{ ev.count }} use{% if ev.count != 1 %}s{% endif %}</span>
+          <div class="history-event-actions">
+            <span class="badge badge-good">+{{ ev.count }} use{% if ev.count != 1 %}s{% endif %}</span>
+            <form
+              method="post"
+              action="{% url 'ledger:delete_usage_event' commitment.pk ev.pk %}"
+              hx-post="{% url 'ledger:delete_usage_event' commitment.pk ev.pk %}"
+              hx-target="#detail-history-card"
+              hx-swap="outerHTML"
+            >
+              {% csrf_token %}
+              <button
+                type="submit"
+                class="btn btn-ghost btn-sm"
+                aria-label="Undo {{ ev.count }} use{% if ev.count != 1 %}s{% endif %} from {{ ev.date|date:'M d, Y' }}"
+              >
+                {% include "partials/icon.html" with name="trash" size=14 %}
+                <span>Undo</span>
+              </button>
+            </form>
+          </div>
         </li>
       {% endfor %}
     </ul>

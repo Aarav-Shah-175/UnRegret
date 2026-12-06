@@ -201,6 +201,62 @@ def set_promise_plan(
     return plan
 
 
+def _active_usage_events_queryset(
+    commitment: Commitment,
+    *,
+    today: date | None = None,
+) -> QuerySet[UsageEvent]:
+    """Return UsageEvents within the commitment's active tally window ordered newest-first."""
+    ref_day = today or timezone.localdate()
+    qs = UsageEvent.objects.filter(commitment=commitment, date__lte=ref_day)
+    if commitment.billing_cycle != Commitment.BillingCycle.ONE_TIME:
+        qs = qs.filter(date__gte=ref_day - timedelta(days=29))
+    return qs.order_by("-date", "-created_at", "-id")
+
+
+@transaction.atomic
+def deduct_usage_uses(
+    commitment: Commitment,
+    *,
+    amount: int = 1,
+    today: date | None = None,
+) -> int:
+    """Subtract up to ``amount`` uses newest-first without ever storing negative counts."""
+    remaining = max(1, min(int(amount), 60))
+    removed = 0
+    for event in _active_usage_events_queryset(commitment, today=today):
+        if remaining <= 0:
+            break
+        if event.count <= remaining:
+            used = int(event.count)
+            event.delete()
+            remaining -= used
+            removed += used
+        else:
+            event.count = int(event.count) - remaining
+            event.save(update_fields=["count"])
+            removed += remaining
+            remaining = 0
+    return removed
+
+
+@transaction.atomic
+def delete_usage_event(
+    user: AbstractBaseUser,
+    commitment: Commitment,
+    event_id: int,
+) -> tuple[int, str]:
+    """Delete a single logged UsageEvent belonging strictly to ``user`` and ``commitment``."""
+    if commitment.user_id != user.id:
+        raise ValueError("Cannot delete check-in for another user's commitment.")
+    event = get_object_or_404(UsageEvent, pk=event_id, commitment=commitment)
+    removed = int(event.count)
+    day_label = event.date.strftime("%b %d, %Y")
+    event.delete()
+    noun = "use" if removed == 1 else "uses"
+    return removed, f"Removed {removed} {noun} from {day_label} for {commitment.merchant}."
+
+
 @transaction.atomic
 def record_usage_checkin(
     user: AbstractBaseUser,
@@ -210,7 +266,7 @@ def record_usage_checkin(
     count: int = 1,
     event_date: date | None = None,
 ) -> tuple[UsageEvent | None, str]:
-    """Record a one-tap check-in response (``yes``, ``no``, or ``count``)."""
+    """Record a check-in (``yes``, ``no``, ``skip``, ``count``, ``minus``, or ``subtract``)."""
     if commitment.user_id != user.id:
         raise ValueError("Cannot record check-in for another user's commitment.")
 
@@ -222,6 +278,14 @@ def record_usage_checkin(
         if choice == "skip":
             return None, "No rush — skipped for now without cluttering your day."
         return None, "Got it — noted no use for today. Honest data helps without guilt."
+
+    if choice in ("minus", "subtract"):
+        requested = 1 if choice == "minus" else max(1, min(int(count), 60))
+        removed = deduct_usage_uses(commitment, amount=requested, today=day)
+        if removed == 0:
+            return None, f"No logged uses left to remove for {commitment.merchant}."
+        noun = "use" if removed == 1 else "uses"
+        return None, f"Removed {removed} {noun} for {commitment.merchant}."
 
     bounded_count = 1 if choice == "yes" else max(1, min(int(count), 60))
     event = UsageEvent.objects.create(

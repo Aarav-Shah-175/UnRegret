@@ -1,4 +1,4 @@
-<div id="checkin-card" class="card card-teal">
+<div id="checkin-card" class="card card-teal" {% if hx_oob %}hx-swap-oob="outerHTML"{% endif %}>
   <div class="meta-row">
     <div>
       <span class="buddy-label">
@@ -6,7 +6,7 @@
         <span>Quick check-in</span>
       </span>
       <h2 id="checkin-heading">Did you use {{ summary.commitment.merchant }}?</h2>
-      <p class="hint" style="margin: 0.2rem 0 0;">1-tap check-in to compare promise vs actual — skippable anytime.</p>
+      <p class="hint" style="margin: 0.2rem 0 0;">1-tap check-in to compare promise vs actual — tap Remove 1 or Subtract to fix a mistake.</p>
     </div>
     <span class="badge {% if summary.verdict_tone == 'good' %}badge-good{% elif summary.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
       {% if summary.promised_uses %}
@@ -63,6 +63,17 @@
         {% include "partials/icon.html" with name="check" size=18 %}
         <span>Yes (+1)</span>
       </button>
+      <button
+        class="btn btn-secondary"
+        type="submit"
+        name="choice"
+        value="minus"
+        {% if summary.actual_uses <= 0 %}disabled{% endif %}
+        aria-label="Remove 1 logged use for {{ summary.commitment.merchant }}"
+      >
+        {% include "partials/icon.html" with name="minus" size=18 %}
+        <span>Remove 1</span>
+      </button>
       <button class="btn btn-secondary" type="submit" name="choice" value="no">
         {% include "partials/icon.html" with name="x" size=18 %}
         <span>No</span>
@@ -76,18 +87,49 @@
     </div>
 
     <div class="btn-row" style="align-items: center;">
-      <label for="checkin-count-{{ summary.commitment.pk }}" class="hint" style="margin: 0; font-weight: 700;">How many times?</label>
-      <input
-        class="input input-compact"
-        id="checkin-count-{{ summary.commitment.pk }}"
-        name="count"
-        type="number"
-        min="1"
-        max="60"
-        value="2"
-        inputmode="numeric"
+      <label for="checkin-count-{{ summary.commitment.pk }}" class="hint" style="margin: 0; font-weight: 700;">Adjust count:</label>
+      <div class="stepper-group" data-count-stepper>
+        <button
+          class="btn btn-ghost btn-sm"
+          type="button"
+          data-count-step="-1"
+          aria-label="Decrease count by 1"
+        >
+          {% include "partials/icon.html" with name="minus" size=16 %}
+        </button>
+        <input
+          class="input input-compact"
+          id="checkin-count-{{ summary.commitment.pk }}"
+          name="count"
+          type="number"
+          min="1"
+          max="60"
+          value="1"
+          inputmode="numeric"
+        >
+        <button
+          class="btn btn-ghost btn-sm"
+          type="button"
+          data-count-step="1"
+          aria-label="Increase count by 1"
+        >
+          {% include "partials/icon.html" with name="plus" size=16 %}
+        </button>
+      </div>
+      <button class="btn btn-secondary btn-sm" type="submit" name="choice" value="count">
+        {% include "partials/icon.html" with name="plus" size=15 %}
+        <span>Add uses</span>
+      </button>
+      <button
+        class="btn btn-ghost btn-sm"
+        type="submit"
+        name="choice"
+        value="subtract"
+        {% if summary.actual_uses <= 0 %}disabled{% endif %}
       >
-      <button class="btn btn-secondary btn-sm" type="submit" name="choice" value="count">Log count</button>
+        {% include "partials/icon.html" with name="minus" size=15 %}
+        <span>Subtract uses</span>
+      </button>
     </div>
   </form>
 </div>

@@ -24,6 +24,7 @@ from ledger.models import Commitment, PromisePlan
 from ledger.services import (
     close_commitment,
     create_commitment_for_user,
+    delete_usage_event,
     get_upcoming_timeline,
     get_user_commitment_or_404,
     list_user_commitments,
@@ -242,10 +243,11 @@ def commitment_edit_view(request: HttpRequest, pk: int) -> HttpResponse:
 @login_required
 @require_POST
 def commitment_checkin_view(request: HttpRequest, pk: int) -> HttpResponse:
-    """Record a one-tap Yes / No / Count usage check-in via HTMX or regular POST."""
+    """Record a one-tap Yes / No / Minus / Count / Subtract check-in via HTMX or POST."""
     commitment = get_user_commitment_or_404(request.user, pk)
     profile = get_or_create_profile(request.user)
-    surface = "dashboard" if request.POST.get("surface") == "dashboard" else "detail"
+    raw_surface = request.POST.get("surface", "detail")
+    surface = raw_surface if raw_surface in ("dashboard", "ledger_card") else "detail"
 
     form = CheckinForm(request.POST)
     if form.is_valid():
@@ -262,6 +264,16 @@ def commitment_checkin_view(request: HttpRequest, pk: int) -> HttpResponse:
     recent_events = commitment.usage_events.order_by("-date", "-created_at")[:12]
 
     if request.headers.get("HX-Request") == "true":
+        if surface == "ledger_card":
+            return render(
+                request,
+                "ledger/partials/ledger_item_card.html",
+                {
+                    "s": summary,
+                    "role_config": get_role_config(profile.role),
+                    "feedback_message": feedback_message,
+                },
+            )
         dashboard = summarize_user_dashboard(request.user) if surface == "dashboard" else None
         return render(
             request,
@@ -279,6 +291,42 @@ def commitment_checkin_view(request: HttpRequest, pk: int) -> HttpResponse:
     messages.info(request, feedback_message)
     if surface == "dashboard":
         return redirect("home")
+    if surface == "ledger_card":
+        return redirect("ledger:list")
+    return redirect("ledger:detail", pk=commitment.pk)
+
+
+@login_required
+@require_POST
+def commitment_delete_usage_event_view(
+    request: HttpRequest,
+    pk: int,
+    event_id: int,
+) -> HttpResponse:
+    """Delete a mistaken UsageEvent row scoped strictly to request.user and commitment."""
+    commitment = get_user_commitment_or_404(request.user, pk)
+    profile = get_or_create_profile(request.user)
+    _, feedback_message = delete_usage_event(request.user, commitment, event_id)
+
+    summary = summarize_commitment(commitment, profile=profile)
+    recent_events = commitment.usage_events.order_by("-date", "-created_at")[:12]
+
+    if request.headers.get("HX-Request") == "true":
+        return render(
+            request,
+            "ledger/partials/checkin_htmx_response.html",
+            {
+                "summary": summary,
+                "commitment": commitment,
+                "feedback_message": feedback_message,
+                "history_feedback_message": feedback_message,
+                "surface": "detail",
+                "recent_events": recent_events,
+                "history_primary": True,
+            },
+        )
+
+    messages.info(request, feedback_message)
     return redirect("ledger:detail", pk=commitment.pk)
 
 

@@ -46,13 +46,13 @@
 
   {% if role_config.separate_personal_business %}
     <div class="chip-group" role="navigation" aria-label="Separate personal and business commitments" style="margin-block-start: 0.75rem;">
-      <a class="chip {% if scope_filter == 'all' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status={{ status_filter }}" {% if scope_filter == 'all' %}aria-current="true"{% endif %}>
+      <a class="chip {% if scope_filter == 'all' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status={{ status_filter }}{% if verdict_filter != 'all' %}&amp;verdict={{ verdict_filter }}{% endif %}" {% if scope_filter == 'all' %}aria-current="true"{% endif %}>
         <span>Personal + Business</span>
       </a>
-      <a class="chip {% if scope_filter == 'personal' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status={{ status_filter }}&amp;scope=personal" {% if scope_filter == 'personal' %}aria-current="true"{% endif %}>
+      <a class="chip {% if scope_filter == 'personal' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status={{ status_filter }}&amp;scope=personal{% if verdict_filter != 'all' %}&amp;verdict={{ verdict_filter }}{% endif %}" {% if scope_filter == 'personal' %}aria-current="true"{% endif %}>
         <span>Personal only</span>
       </a>
-      <a class="chip {% if scope_filter == 'business' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status={{ status_filter }}&amp;scope=business" {% if scope_filter == 'business' %}aria-current="true"{% endif %}>
+      <a class="chip {% if scope_filter == 'business' %}chip-active{% endif %}" href="{% url 'ledger:list' %}?status={{ status_filter }}&amp;scope=business{% if verdict_filter != 'all' %}&amp;verdict={{ verdict_filter }}{% endif %}" {% if scope_filter == 'business' %}aria-current="true"{% endif %}>
         <span>Business only</span>
       </a>
     </div>
@@ -63,60 +63,7 @@
     {% if summaries %}
       <div class="card-grid">
         {% for s in summaries %}
-          <article class="card {% if s.verdict_tone == 'good' %}card-green{% elif s.verdict_tone == 'regret' %}card-coral{% endif %}">
-            <div class="meta-row">
-              <div>
-                <h2><a href="{% url 'ledger:detail' s.commitment.pk %}">{{ s.commitment.merchant }}</a></h2>
-                <div class="hint">
-                  {{ s.commitment.category }} · {{ s.commitment.get_billing_cycle_display }} · {{ s.commitment.get_status_display }}{% if role_config.separate_personal_business %} · {{ s.commitment.get_personal_or_business_display }}{% endif %}
-                </div>
-              </div>
-              <span class="badge {% if s.verdict_tone == 'good' %}badge-good{% elif s.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
-                {% if s.verdict_tone == 'good' %}
-                  {% include "partials/icon.html" with name="check" size=14 %}
-                {% elif s.verdict_tone == 'regret' %}
-                  {% include "partials/icon.html" with name="alert" size=14 %}
-                {% else %}
-                  {% include "partials/icon.html" with name="clock" size=14 %}
-                {% endif %}
-                <span>{{ s.verdict_label }}</span>
-              </span>
-            </div>
-
-            <div class="meter-block">
-              <div class="meter-meta">
-                {% if s.promised_uses %}
-                  <span><strong>{{ s.actual_uses }}</strong> of {{ s.promised_uses }} planned days</span>
-                  <span><strong>{{ s.utilization_pct }}%</strong></span>
-                {% else %}
-                  <span><strong>{{ s.actual_uses }}</strong> uses logged</span>
-                  <span>Promise not set</span>
-                {% endif %}
-              </div>
-              {% if s.promised_uses %}
-                <div class="progress-track" aria-label="Utilization {{ s.utilization_pct }} percent">
-                  <div class="progress-fill {% if s.verdict_tone == 'good' %}progress-fill-good{% elif s.verdict_tone == 'regret' %}progress-fill-warn{% endif %}" style="inline-size: {{ s.bar_pct }}%;"></div>
-                </div>
-              {% endif %}
-            </div>
-
-            <div class="meta-row">
-              <span><strong>{{ s.amount_formatted }}</strong> / {{ s.commitment.get_billing_cycle_display|lower }}</span>
-              <span class="hint">{{ s.cost_per_use_formatted }} per use · Worth {{ s.worth.worth_score|floatformat:2 }} · {{ s.recommendation.action_label }}</span>
-            </div>
-
-            {% if s.student_plan_hint %}
-              <p class="hint" style="margin-block-start: 0.5rem; margin-block-end: 0;">{{ s.student_plan_hint }}</p>
-            {% endif %}
-
-            <div class="meta-row" style="margin-block-start: 0.75rem;">
-              <span class="deadline-chip {% if s.regret_alert and s.regret_alert.days_left <= 7 %}deadline-chip-urgent{% endif %}">
-                {% include "partials/icon.html" with name="calendar" size=15 %}
-                <span>{{ s.cancel_deadline_label }}</span>
-              </span>
-              <a class="btn btn-secondary btn-sm" href="{% url 'ledger:detail' s.commitment.pk %}">Open</a>
-            </div>
-          </article>
+          {% include "ledger/partials/ledger_item_card.html" with s=s role_config=role_config %}
         {% endfor %}
       </div>
     {% else %}
