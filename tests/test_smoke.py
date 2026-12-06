@@ -1,9 +1,12 @@
 """Smoke tests verifying project setup, feature flags, and basic routes."""
 
 import importlib
+from pathlib import Path
 
 import pytest
 from django.apps import apps
+from django.conf import settings as django_settings
+from django.template.loader import get_template
 from django.test import Client, override_settings
 
 
@@ -62,3 +65,11 @@ def test_prod_settings_enforce_security_and_required_env(
     assert prod.CSRF_COOKIE_SECURE is True
     assert prod.SECURE_SSL_REDIRECT is True
     assert prod.X_FRAME_OPTIONS == "DENY"
+
+
+def test_all_django_templates_compile_cleanly() -> None:
+    """Every HTML template compiles without TemplateSyntaxError (catches split tags)."""
+    templates_dir = Path(django_settings.BASE_DIR) / "templates"
+    for path in sorted(templates_dir.rglob("*.html")):
+        rel = path.relative_to(templates_dir).as_posix()
+        get_template(rel)

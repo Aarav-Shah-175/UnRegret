@@ -1,22 +1,18 @@
-<article id="ledger-card-{{ s.commitment.pk }}"
-  class="card {% if s.verdict_tone == 'good' %}card-green{% elif s.verdict_tone == 'regret' %}card-coral{% endif %}">
+<article id="ledger-card-{{ s.commitment.pk }}" class="card {% if s.verdict_tone == 'good' %}card-green{% elif s.verdict_tone == 'regret' %}card-coral{% endif %}">
   <div class="meta-row">
     <div>
       <h2><a href="{% url 'ledger:detail' s.commitment.pk %}">{{ s.commitment.merchant }}</a></h2>
       <div class="hint">
-        {{ s.commitment.category }} · {{ s.commitment.get_billing_cycle_display }} · {{ s.commitment.get_status_display
-        }}{% if role_config.separate_personal_business %} · {{ s.commitment.get_personal_or_business_display }}{% endif
-        %}
+        {{ s.commitment.category }} · {{ s.commitment.get_billing_cycle_display }} · {{ s.commitment.get_status_display }}{% if role_config.separate_personal_business %} · {{ s.commitment.get_personal_or_business_display }}{% endif %}
       </div>
     </div>
-    <span
-      class="badge {% if s.verdict_tone == 'good' %}badge-good{% elif s.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
+    <span class="badge {% if s.verdict_tone == 'good' %}badge-good{% elif s.verdict_tone == 'regret' %}badge-regret{% else %}badge-okay{% endif %}">
       {% if s.verdict_tone == 'good' %}
-      {% include "partials/icon.html" with name="check" size=14 %}
+        {% include "partials/icon.html" with name="check" size=14 %}
       {% elif s.verdict_tone == 'regret' %}
-      {% include "partials/icon.html" with name="alert" size=14 %}
+        {% include "partials/icon.html" with name="alert" size=14 %}
       {% else %}
-      {% include "partials/icon.html" with name="clock" size=14 %}
+        {% include "partials/icon.html" with name="clock" size=14 %}
       {% endif %}
       <span>{{ s.verdict_label }}</span>
     </span>
@@ -25,59 +21,72 @@
   <div class="meter-block">
     <div class="meter-meta">
       {% if s.promised_uses %}
-      <span><strong>{{ s.actual_uses }}</strong> of {{ s.promised_uses }} planned days</span>
-      <span><strong>{{ s.utilization_pct }}%</strong></span>
+        <span><strong>{{ s.actual_uses }}</strong> of {{ s.promised_uses }} planned days</span>
+        <span><strong>{{ s.utilization_pct }}%</strong></span>
       {% else %}
-      <span><strong>{{ s.actual_uses }}</strong> uses logged</span>
-      <span>Promise not set</span>
+        <span><strong>{{ s.actual_uses }}</strong> uses logged</span>
+        <span>Promise not set</span>
       {% endif %}
     </div>
     {% if s.promised_uses %}
-    <div class="progress-track" aria-label="Utilization {{ s.utilization_pct }} percent">
-      <div
-        class="progress-fill {% if s.verdict_tone == 'good' %}progress-fill-good{% elif s.verdict_tone == 'regret' %}progress-fill-warn{% endif %}"
-        style="inline-size: {{ s.bar_pct }}%;"></div>
-    </div>
+      <div class="progress-track" aria-label="Utilization {{ s.utilization_pct }} percent">
+        <div class="progress-fill {% if s.verdict_tone == 'good' %}progress-fill-good{% elif s.verdict_tone == 'regret' %}progress-fill-warn{% endif %}" style="inline-size: {{ s.bar_pct }}%;"></div>
+      </div>
     {% endif %}
   </div>
 
   <div class="meta-row">
     <span><strong>{{ s.amount_formatted }}</strong> / {{ s.commitment.get_billing_cycle_display|lower }}</span>
-    <span class="hint">{{ s.cost_per_use_formatted }} per use · Worth {{ s.worth.worth_score|floatformat:2 }} · {{
-      s.recommendation.action_label }}</span>
+    <span class="hint">{{ s.cost_per_use_formatted }} per use · Worth {{ s.worth.worth_score|floatformat:2 }} · {{ s.recommendation.action_label }}</span>
   </div>
 
   {% if s.student_plan_hint %}
-  <p class="hint" style="margin-block-start: 0.5rem; margin-block-end: 0;">{{ s.student_plan_hint }}</p>
+    <p class="hint" style="margin-block-start: 0.5rem; margin-block-end: 0;">{{ s.student_plan_hint }}</p>
   {% endif %}
 
   {% if feedback_message %}
-  <p class="status-banner" role="status" aria-live="polite" style="margin-block-start: 0.75rem; margin-block-end: 0;">{{
-    feedback_message }}</p>
+    <p class="status-banner" role="status" aria-live="polite" style="margin-block-start: 0.75rem; margin-block-end: 0;">{{ feedback_message }}</p>
   {% endif %}
 
   <div class="meta-row" style="margin-block-start: 0.75rem;">
-    <span
-      class="deadline-chip {% if s.regret_alert and s.regret_alert.days_left <= 7 %}deadline-chip-urgent{% endif %}">
+    <span class="deadline-chip {% if s.regret_alert and s.regret_alert.days_left <= 7 %}deadline-chip-urgent{% endif %}">
       {% include "partials/icon.html" with name="calendar" size=15 %}
       <span>{{ s.cancel_deadline_label }}</span>
     </span>
     <div class="ledger-card-actions">
       {% if s.commitment.status != "cancelled" and s.commitment.status != "renewed" %}
-      <form method="post" action="{% url 'ledger:checkin' s.commitment.pk %}"
-        hx-post="{% url 'ledger:checkin' s.commitment.pk %}" hx-target="#ledger-card-{{ s.commitment.pk }}"
-        hx-swap="outerHTML" class="quick-adjust-group">
-        {% csrf_token %}
-        <input type="hidden" name="surface" value="ledger_card">
-        <button class="btn btn-secondary btn-sm" type="submit" name="choice" value="minus" {% if s.actual_uses <=0
-          %}disabled{% endif %} aria-label="Remove 1 logged use for {{ s.commitment.merchant }}" title="Remove 1 use">
-          &minus;1
-        </button>
-        <button class="btn btn-secondary btn-sm" type="submit" name="choice" value="yes"
-          aria-label="Add 1 logged use for {{ s.commitment.merchant }}" title="Log 1 use">
-          +1
-        </button>
-      </form>
+        <form
+          method="post"
+          action="{% url 'ledger:checkin' s.commitment.pk %}"
+          hx-post="{% url 'ledger:checkin' s.commitment.pk %}"
+          hx-target="#ledger-card-{{ s.commitment.pk }}"
+          hx-swap="outerHTML"
+          class="quick-adjust-group"
+        >
+          {% csrf_token %}
+          <input type="hidden" name="surface" value="ledger_card">
+          <button
+            class="btn btn-secondary btn-sm"
+            type="submit"
+            name="choice"
+            value="minus"
+            {% if s.actual_uses <= 0 %}disabled{% endif %}
+            aria-label="Remove 1 logged use for {{ s.commitment.merchant }}"
+            title="Remove 1 use"
+          >
+            &minus;1
+          </button>
+          <button
+            class="btn btn-secondary btn-sm"
+            type="submit"
+            name="choice"
+            value="yes"
+            aria-label="Add 1 logged use for {{ s.commitment.merchant }}"
+            title="Log 1 use"
+          >
+            +1
+          </button>
+        </form>
       {% endif %}
       <a class="btn btn-secondary btn-sm" href="{% url 'ledger:detail' s.commitment.pk %}">Open</a>
     </div>
