@@ -297,24 +297,96 @@
     input?.addEventListener("input", () => syncChips(input.value));
   }
 
-  /* 8. Progressive fallback for declarative commandfor/command <dialog> buttons */
-  function initDialogFallback() {
-    if ("command" in HTMLButtonElement.prototype) return;
+  let supportsDisplayTransition;
+  function canTransitionDisplay() {
+    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+    if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+      return false;
+    }
+    const probe = document.createElement("div");
+    probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = "none";
+    supportsDisplayTransition = getComputedStyle(probe).display === "block";
+    probe.remove();
+    return supportsDisplayTransition;
+  }
+
+  function supportsTopLayerExit() {
+    return Boolean(window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay());
+  }
+
+  async function closeTopLayer(dialog) {
+    if (!dialog || !dialog.open) return;
+    if (!supportsTopLayerExit()) {
+      dialog.setAttribute("data-closing", "");
+      const animations = typeof dialog.getAnimations === "function"
+        ? dialog.getAnimations({ subtree: true })
+        : [];
+      if (animations.length > 0) {
+        await Promise.race([
+          Promise.allSettled(animations.map((a) => a.finished)),
+          new Promise((resolve) => window.setTimeout(resolve, 400)),
+        ]);
+      }
+      if (!dialog.hasAttribute("data-closing")) return;
+      dialog.removeAttribute("data-closing");
+    }
+    dialog.close();
+  }
+
+  /* 8. Modal dialogs: declarative invoker fallback, light-dismiss fallback, & animated exit */
+  function initDialogEnhancements() {
+    const hasNativeInvoker = "command" in HTMLButtonElement.prototype;
+    const hasClosedBy = "closedBy" in HTMLDialogElement.prototype;
 
     document.addEventListener("click", (event) => {
       const trigger = event.target.closest("button[commandfor][command]");
-      if (!trigger) return;
-      const targetId = trigger.getAttribute("commandfor");
-      const command = trigger.getAttribute("command");
-      const dialog = targetId ? document.getElementById(targetId) : null;
-      if (!dialog || typeof dialog.showModal !== "function") return;
+      if (trigger) {
+        const targetId = trigger.getAttribute("commandfor");
+        const command = trigger.getAttribute("command");
+        const dialog = targetId ? document.getElementById(targetId) : null;
+        if (!dialog || typeof dialog.showModal !== "function") return;
 
-      if (command === "show-modal" && !dialog.open) {
-        dialog.showModal();
-      } else if (command === "close" && dialog.open) {
-        dialog.close();
+        if (command === "show-modal" && !dialog.open && !hasNativeInvoker) {
+          dialog.showModal();
+        } else if (command === "close" && dialog.open) {
+          if (!hasNativeInvoker || !supportsTopLayerExit()) {
+            event.preventDefault();
+            closeTopLayer(dialog);
+          }
+        }
+        return;
+      }
+
+      if (!hasClosedBy) {
+        const clickedDialog = event.target instanceof HTMLDialogElement ? event.target : null;
+        if (clickedDialog && clickedDialog.open && clickedDialog.getAttribute("closedby") === "any") {
+          const rect = clickedDialog.getBoundingClientRect();
+          const inside =
+            rect.top <= event.clientY &&
+            event.clientY <= rect.top + rect.height &&
+            rect.left <= event.clientX &&
+            event.clientX <= rect.left + rect.width;
+          if (!inside) {
+            closeTopLayer(clickedDialog);
+          }
+        }
       }
     });
+
+    document.addEventListener(
+      "cancel",
+      (event) => {
+        const dialog = event.target;
+        if (dialog instanceof HTMLDialogElement && !supportsTopLayerExit()) {
+          event.preventDefault();
+          closeTopLayer(dialog);
+        }
+      },
+      true
+    );
   }
 
   /* 9. Accessible post-interaction aria-invalid synchronization */
@@ -363,6 +435,30 @@
     });
   }
 
+  /* 11. Smooth status banner entry/exit auto-dismiss */
+  async function hideBanner(banner) {
+    if (!banner || !banner.isConnected || banner.hidden) return;
+    if (canTransitionDisplay()) {
+      banner.hidden = true;
+      banner.setAttribute("aria-hidden", "true");
+      return;
+    }
+
+    banner.setAttribute("data-closing", "");
+    const animations = typeof banner.getAnimations === "function" ? banner.getAnimations() : [];
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((resolve) => window.setTimeout(resolve, 400)),
+      ]);
+    }
+    if (banner.isConnected && banner.hasAttribute("data-closing")) {
+      banner.removeAttribute("data-closing");
+      banner.hidden = true;
+      banner.setAttribute("aria-hidden", "true");
+    }
+  }
+
   function scheduleAutoDismissBanners(root) {
     if (!root || !root.querySelectorAll) {
       return;
@@ -375,10 +471,7 @@
       const delayMs = Number.isFinite(parsed) && parsed > 0 ? parsed : 4000;
       banner.dataset.dismissScheduled = "1";
       window.setTimeout(() => {
-        if (banner.isConnected) {
-          banner.hidden = true;
-          banner.setAttribute("aria-hidden", "true");
-        }
+        hideBanner(banner);
       }, delayMs);
     });
   }
@@ -397,6 +490,175 @@
     });
   }
 
+  /* 12. Immediate 0ms click feedback, route progress hairline & smooth HTMX bar updates */
+  function initRequestFeedback() {
+    const progressEl = document.getElementById("route-progress");
+    let progressTimer = null;
+    let activeRequests = 0;
+
+    function startProgress() {
+      if (!progressEl) return;
+      if (progressTimer) {
+        window.clearTimeout(progressTimer);
+        progressTimer = null;
+      }
+      progressEl.classList.remove("is-done");
+      void progressEl.offsetWidth;
+      progressEl.classList.add("is-active");
+      progressTimer = window.setTimeout(() => {
+        finishProgress();
+      }, 4500);
+    }
+
+    function finishProgress() {
+      if (!progressEl) return;
+      if (progressTimer) {
+        window.clearTimeout(progressTimer);
+        progressTimer = null;
+      }
+      if (!progressEl.classList.contains("is-active")) return;
+      progressEl.classList.remove("is-active");
+      progressEl.classList.add("is-done");
+      window.setTimeout(() => {
+        progressEl.classList.remove("is-done");
+      }, 180);
+    }
+
+    function clearPending() {
+      document.querySelectorAll("[data-pending]").forEach((el) => {
+        el.removeAttribute("data-pending");
+      });
+    }
+
+    window.addEventListener("pageshow", () => {
+      activeRequests = 0;
+      clearPending();
+      finishProgress();
+    });
+
+    if (document.body) {
+      document.body.addEventListener("htmx:beforeRequest", (event) => {
+        activeRequests += 1;
+        const cfg = event.detail?.requestConfig;
+        const trigger =
+          cfg?.triggeringEvent?.submitter || cfg?.elt || event.detail?.elt;
+        if (trigger instanceof HTMLElement) {
+          trigger.setAttribute("data-pending", "true");
+        }
+        startProgress();
+      });
+
+      const endHtmx = () => {
+        activeRequests = Math.max(0, activeRequests - 1);
+        clearPending();
+        if (activeRequests === 0) finishProgress();
+      };
+      document.body.addEventListener("htmx:afterRequest", endHtmx);
+      document.body.addEventListener("htmx:sendError", endHtmx);
+      document.body.addEventListener("htmx:responseError", endHtmx);
+    }
+
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest("a[href]");
+      if (!link) return;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const targetAttr = link.getAttribute("target");
+      const href = link.getAttribute("href") || "";
+      if (
+        (targetAttr && targetAttr !== "_self") ||
+        link.hasAttribute("download") ||
+        !href ||
+        href.startsWith("#") ||
+        href.includes("export=") ||
+        href.endsWith(".json") ||
+        href.endsWith(".csv")
+      ) {
+        return;
+      }
+      try {
+        const dest = new URL(link.href, window.location.href);
+        if (dest.origin === window.location.origin && dest.href !== window.location.href) {
+          link.setAttribute("data-pending", "true");
+          startProgress();
+        }
+      } catch {
+        // Ignore malformed links
+      }
+    });
+
+    document.addEventListener("submit", (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+      if (form.hasAttribute("hx-post") || form.hasAttribute("hx-get")) return;
+      if (event.submitter instanceof HTMLElement) {
+        event.submitter.setAttribute("data-pending", "true");
+      }
+      startProgress();
+    });
+  }
+
+  function initSmoothSwaps() {
+    if (!document.body) return;
+    const reducedMotion = () =>
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const widthMemory = new Map();
+
+    function captureWidth(el) {
+      if (reducedMotion() || !(el instanceof HTMLElement) || !el.id) return;
+      const fill = el.querySelector(".progress-fill");
+      if (fill instanceof HTMLElement && fill.style.inlineSize) {
+        widthMemory.set(el.id, fill.style.inlineSize);
+      }
+    }
+
+    function animateWidth(swapped) {
+      if (reducedMotion() || !(swapped instanceof HTMLElement) || !swapped.id) return;
+      const oldWidth = widthMemory.get(swapped.id);
+      widthMemory.delete(swapped.id);
+      if (!oldWidth) return;
+
+      const fill = swapped.querySelector(".progress-fill");
+      if (!(fill instanceof HTMLElement) || !fill.style.inlineSize) return;
+      const nextWidth = fill.style.inlineSize;
+      if (oldWidth === nextWidth) return;
+
+      fill.style.inlineSize = oldWidth;
+      void fill.offsetWidth;
+      window.requestAnimationFrame(() => {
+        if (fill.isConnected) {
+          fill.style.inlineSize = nextWidth;
+        }
+      });
+    }
+
+    document.body.addEventListener("htmx:beforeSwap", (event) => {
+      captureWidth(event.detail?.target);
+    });
+    document.body.addEventListener("htmx:oobBeforeSwap", (event) => {
+      const target = event.detail?.target;
+      if (target instanceof HTMLElement) {
+        captureWidth(target);
+      } else if (event.detail?.fragment?.firstElementChild?.id) {
+        captureWidth(document.getElementById(event.detail.fragment.firstElementChild.id));
+      }
+    });
+    document.body.addEventListener("htmx:afterSwap", (event) => {
+      animateWidth(event.detail?.elt);
+    });
+    document.body.addEventListener("htmx:oobAfterSwap", (event) => {
+      animateWidth(event.detail?.elt || event.detail?.target);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initOnboardingWizard();
     initWiredOnboardingChips();
@@ -405,9 +667,11 @@
     initAllocationCalculator();
     initMiscActions();
     initPromiseGoalControls();
-    initDialogFallback();
+    initDialogEnhancements();
     initAccessibleValidation();
     initCountSteppers();
     initAutoDismissBanners();
+    initRequestFeedback();
+    initSmoothSwaps();
   });
 })();

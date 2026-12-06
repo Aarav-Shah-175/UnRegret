@@ -73,3 +73,24 @@ def test_all_django_templates_compile_cleanly() -> None:
     for path in sorted(templates_dir.rglob("*.html")):
         rel = path.relative_to(templates_dir).as_posix()
         get_template(rel)
+
+
+def test_ui_polish_assets_and_reduced_motion_rules_present(client: Client) -> None:
+    """Smooth transitions, accessible fallbacks, and chevron SVG asset are wired cleanly."""
+    base_dir = Path(django_settings.BASE_DIR)
+    chevron_svg = base_dir / "static" / "img" / "chevron-down.svg"
+    app_css = (base_dir / "static" / "css" / "app.css").read_text(encoding="utf-8")
+    app_js = (base_dir / "static" / "js" / "app.js").read_text(encoding="utf-8")
+
+    assert chevron_svg.exists()
+    assert "@view-transition" in app_css
+    assert "@starting-style" in app_css
+    assert "transition-behavior: allow-discrete" in app_css
+    assert "::details-content" in app_css
+    assert "appearance: base-select" in app_css
+    assert "prefers-reduced-motion: reduce" in app_css
+    assert "initRequestFeedback" in app_js
+    assert "initDialogEnhancements" in app_js
+
+    home_html = client.get("/").content.decode("utf-8")
+    assert 'id="route-progress"' in home_html

@@ -12,6 +12,7 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <div id="route-progress" class="route-progress" aria-hidden="true"></div>
   <a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
 
   <div class="app-shell">
@@ -117,7 +118,7 @@
         {% if messages %}
           <div class="stack" style="margin-block-end: 1rem;">
             {% for msg in messages %}
-              <div class="status-banner" role="status">{{ msg }}</div>
+              <div class="status-banner" role="status" data-auto-dismiss="5000">{{ msg }}</div>
             {% endfor %}
           </div>
         {% endif %}

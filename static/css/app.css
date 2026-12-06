@@ -434,6 +434,40 @@ a:not(.btn, .chip, .nav-link, .brand-link, .nav-brand, .skip-link):hover {
   border-radius: var(--radius-control);
   border: 2px solid var(--color-teal);
   cursor: pointer;
+  transition:
+    background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease-out,
+    transform 100ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-link,
+.chip,
+.chip-toggle,
+.choice-tile,
+.btn-inline-undo {
+  transition:
+    background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease-out,
+    transform 100ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.btn, .chip, .chip-toggle, .nav-link, .choice-tile, .btn-inline-undo):active:not(
+      :disabled,
+      [aria-disabled="true"]
+    ) {
+    transform: translateY(1px);
+  }
+}
+
+[data-pending="true"],
+.htmx-request .btn[data-pending="true"] {
+  opacity: 0.72;
+  cursor: progress;
 }
 
 .btn-primary {
@@ -538,10 +572,76 @@ button:disabled {
 }
 
 .checkin-more summary {
-  cursor: pointer;
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--color-teal);
+}
+
+/* Smooth disclosure triangles & intrinsic content slides (Progressive Enhancement) */
+:is(.checkin-more, .details-card) summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  cursor: pointer;
+  user-select: none;
+  transition: color 120ms ease-out, opacity 120ms ease-out;
+}
+
+:is(.checkin-more, .details-card) summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.checkin-more, .details-card) summary:hover {
+  color: var(--color-teal-hover);
+}
+
+:is(.checkin-more, .details-card) summary::before {
+  content: "";
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask: url("../img/chevron-down.svg") no-repeat center / contain;
+  mask: url("../img/chevron-down.svg") no-repeat center / contain;
+  rotate: -90deg;
+  transition: rotate 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:is(.checkin-more, .details-card)[open] > summary::before {
+  rotate: 0deg;
+}
+
+:is(.checkin-more, .details-card)::details-content {
+  overflow: clip;
+  contain: layout;
+}
+
+:is(.checkin-more, .details-card):not([open])::details-content {
+  block-size: 0;
+  opacity: 0;
+}
+
+:is(.checkin-more, .details-card)[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.checkin-more, .details-card)::details-content {
+    transition-property: block-size, opacity, content-visibility;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.checkin-more, .details-card) summary::before,
+  :is(.checkin-more, .details-card)::details-content {
+    transition: none !important;
+  }
 }
 
 .btn-inline-undo {
@@ -789,7 +889,9 @@ legend {
 
 @media (prefers-reduced-motion: no-preference) {
   .progress-fill {
-    transition: inline-size 0.35s ease-out;
+    transition:
+      inline-size 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms ease-out;
   }
 }
 
@@ -1047,13 +1149,32 @@ input[type="range"].flat-range::-moz-range-thumb {
   display: none;
 }
 
-/* Notice / alert status */
+/* Notice / alert status (with @starting-style entry & discrete exit) */
 .status-banner {
+  display: block;
   padding: var(--space-3) var(--space-4);
   border: 2px solid var(--color-teal);
   background-color: var(--color-teal-bg);
   color: var(--color-ink);
   font-weight: 500;
+  opacity: 1;
+  translate: 0;
+  transition-property: opacity, translate, display;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@starting-style {
+  .status-banner {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+.status-banner:where([hidden], [data-closing]) {
+  opacity: 0;
+  translate: 0 -4px;
 }
 
 .status-banner[hidden] {
@@ -1078,6 +1199,7 @@ input[type="range"].flat-range::-moz-range-thumb {
 @media print {
   .primary-nav,
   .top-header,
+  .route-progress,
   .no-print {
     display: none !important;
   }
@@ -1134,11 +1256,11 @@ textarea:user-invalid {
 }
 
 .details-card summary {
-  cursor: pointer;
   font-weight: 700;
   color: var(--color-teal);
 }
 
+/* Smooth modal dialogs (top-layer @starting-style + allow-discrete + [data-closing] fallback) */
 dialog.dialog-card {
   max-inline-size: 30rem;
   inline-size: calc(100% - 2rem);
@@ -1148,8 +1270,208 @@ dialog.dialog-card {
   border-radius: var(--radius-card);
   background-color: var(--color-surface);
   color: var(--color-ink);
+  box-shadow: 0 12px 28px rgba(59, 58, 54, 0.16);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.dialog-card {
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+dialog.dialog-card[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.dialog-card[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.dialog-card[open]:where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog.dialog-card[open]:where(:not([data-closing])) {
+      transform: translateY(6px) scale(0.97);
+    }
+  }
 }
 
 dialog.dialog-card::backdrop {
+  background-color: rgba(59, 58, 54, 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.dialog-card[open]:where(:not([data-closing]))::backdrop {
   background-color: rgba(59, 58, 54, 0.55);
+}
+
+@starting-style {
+  dialog.dialog-card[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgba(59, 58, 54, 0);
+  }
+}
+
+/* Smooth page transitions, route hairline indicator, and native <select> picker polish */
+:root {
+  interpolate-size: allow-keywords;
+}
+
+.route-progress {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 3px;
+  z-index: 90;
+  pointer-events: none;
+  background-color: var(--color-teal);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease-out;
+}
+
+.route-progress.is-active {
+  opacity: 1;
+  transform: scaleX(0.72);
+}
+
+.route-progress.is-done {
+  opacity: 0;
+  transform: scaleX(1);
+  transition-duration: 120ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  .top-header {
+    view-transition-name: top-header;
+  }
+
+  .primary-nav {
+    view-transition-name: primary-nav;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 150ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    cursor: pointer;
+  }
+
+  select::picker-icon {
+    color: var(--color-teal);
+    transition: rotate 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  select::picker(select) {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    border: 2px solid var(--color-border-strong);
+    border-radius: var(--radius-control);
+    box-shadow: 0 8px 20px rgba(59, 58, 54, 0.14);
+    padding: var(--space-1);
+    margin-block-start: var(--space-1);
+    min-inline-size: anchor-size(width);
+    max-block-size: min(19rem, 55dvh);
+    opacity: 0;
+    translate: 0 -4px;
+    transition-property: display, overlay, opacity, translate;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  select:open::picker(select) {
+    opacity: 1;
+    translate: 0;
+  }
+
+  @starting-style {
+    select:open::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  select option {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    color: var(--color-ink);
+    cursor: pointer;
+    transition: background-color 100ms ease-out;
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background-color: var(--color-surface-alt);
+  }
+
+  select option:checked {
+    font-weight: 700;
+    background-color: var(--color-teal-bg);
+    color: var(--color-teal);
+  }
+
+  select option::checkmark {
+    color: var(--color-teal);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-banner,
+  .status-banner:where([hidden], [data-closing]),
+  dialog.dialog-card,
+  dialog.dialog-card::backdrop {
+    translate: none;
+    transition-duration: 80ms;
+  }
+
+  @starting-style {
+    .status-banner {
+      translate: none;
+    }
+  }
+
+  select::picker(select),
+  select::picker-icon,
+  .route-progress,
+  .progress-fill {
+    transition: none !important;
+  }
 }
