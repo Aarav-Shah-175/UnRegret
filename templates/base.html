@@ -4,7 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <meta name="htmx-config" content='{"allowEval":false}'>
+  <script src="{% static 'js/theme.js' %}"></script>
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
@@ -32,6 +34,21 @@
           {% endblock %}
         </div>
         <div class="header-actions no-print">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm theme-toggle"
+            data-theme-toggle
+            aria-label="Switch to dark mode"
+          >
+            <span class="theme-option-dark">
+              {% include "partials/icon.html" with name="moon" size=16 %}
+              <span>Dark</span>
+            </span>
+            <span class="theme-option-light">
+              {% include "partials/icon.html" with name="sun" size=16 %}
+              <span>Light</span>
+            </span>
+          </button>
           {% if request.user.is_authenticated %}
             <a class="btn btn-secondary btn-sm" href="{% url 'notifications:inbox' %}">
               {% include "partials/icon.html" with name="bell" size=16 %}

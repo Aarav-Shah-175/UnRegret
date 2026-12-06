@@ -94,3 +94,26 @@ def test_ui_polish_assets_and_reduced_motion_rules_present(client: Client) -> No
 
     home_html = client.get("/").content.decode("utf-8")
     assert 'id="route-progress"' in home_html
+    assert '<meta name="color-scheme" content="light dark">' in home_html
+    assert "js/theme.js" in home_html
+    assert "data-theme-toggle" in home_html
+
+
+def test_dark_mode_tokens_icons_and_charts_wiring() -> None:
+    """Theme script, adaptive SVG tokens, sun/moon icons, and dynamic Chart.js palette exist."""
+    base_dir = Path(django_settings.BASE_DIR)
+    tokens_css = (base_dir / "static" / "css" / "tokens.css").read_text(encoding="utf-8")
+    theme_js = (base_dir / "static" / "js" / "theme.js").read_text(encoding="utf-8")
+    charts_js = (base_dir / "static" / "js" / "charts.js").read_text(encoding="utf-8")
+    icon_html = (base_dir / "templates" / "partials" / "icon.html").read_text(encoding="utf-8")
+
+    assert "--color-cream-dark" in tokens_css
+    assert 'html[data-theme="light"]' in tokens_css
+    assert "prefers-color-scheme: dark" in tokens_css
+    assert "light-dark(" in tokens_css
+    assert "unregret:themechange" in theme_js
+    assert "unregret:themechange" in charts_js
+    assert "getComputedStyle(probe).color" in charts_js
+    assert "--color-teal" in charts_js
+    assert 'name == "sun"' in icon_html
+    assert 'name == "moon"' in icon_html

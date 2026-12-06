@@ -5,8 +5,51 @@
 }
 
 html {
-  color-scheme: light;
   scroll-padding-bottom: calc(var(--bottom-nav-height) + 1rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.is-theme-switching
+    :is(body, .top-header, .primary-nav, .card, .buddy-note, .status-banner, .btn, .chip, .chip-toggle) {
+    transition:
+      background-color 150ms ease-out,
+      color 150ms ease-out,
+      border-color 150ms ease-out;
+  }
+}
+
+.theme-toggle > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.theme-toggle .theme-option-light {
+  display: none;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-option-dark,
+html[data-theme="dark"] .theme-toggle .theme-option-dark {
+  display: none;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-option-light,
+html[data-theme="dark"] .theme-toggle .theme-option-light {
+  display: inline-flex;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"]))
+    .theme-toggle
+    .theme-option-dark {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"]))
+    .theme-toggle
+    .theme-option-light {
+    display: inline-flex;
+  }
 }
 
 @media (min-width: 768px) {
@@ -109,7 +152,7 @@ a:not(.btn, .chip, .nav-link, .brand-link, .nav-brand, .skip-link):hover {
   inset-inline-start: var(--space-3);
   z-index: 100;
   background-color: var(--color-teal);
-  color: var(--color-cream);
+  color: var(--color-on-teal);
   padding: var(--space-3) var(--space-4);
   font-weight: 700;
   text-decoration: none;
@@ -472,7 +515,7 @@ a:not(.btn, .chip, .nav-link, .brand-link, .nav-brand, .skip-link):hover {
 
 .btn-primary {
   background-color: var(--color-teal);
-  color: var(--color-cream);
+  color: var(--color-on-teal);
 }
 
 .btn-primary:hover {
@@ -763,7 +806,7 @@ legend {
 .chip-toggle[aria-pressed="true"],
 .choice-chip-input:checked + .chip-toggle {
   background-color: var(--color-teal);
-  color: var(--color-cream);
+  color: var(--color-on-teal);
   border-color: var(--color-teal);
 }
 
@@ -955,7 +998,7 @@ legend {
 .ratio-seg-1 { background-color: var(--color-green); }
 .ratio-seg-2 { background-color: var(--color-coral); }
 .ratio-seg-3 { background-color: var(--color-ink-muted); }
-.ratio-seg-4 { background-color: #8c6d46; }
+.ratio-seg-4 { background-color: var(--color-ratio-ochre); }
 .ratio-seg-leftover { background-color: var(--color-surface-alt); border-inline-end: 0; }
 
 .ratio-legend {
@@ -983,7 +1026,7 @@ legend {
 input[type="range"].flat-range {
   --slider-track-size: 0.5rem;
   --slider-thumb-size: 1.5rem;
-  --slider-track-color: #c2b6a1;
+  --slider-track-color: var(--color-slider-track);
   --slider-fill-color: var(--color-teal);
   -webkit-appearance: none;
   appearance: none;
@@ -1209,12 +1252,21 @@ input[type="range"].flat-range::-moz-range-thumb {
     padding: 0;
   }
 
+  :root,
+  body {
+    color-scheme: light;
+    background-color: #fff;
+    color: #000;
+  }
+
   .main-content {
     padding: 0;
   }
 
   .card {
     break-inside: avoid;
+    background-color: #fff;
+    color: #000;
     border-color: #000;
   }
 }
@@ -1238,14 +1290,14 @@ textarea:user-invalid {
 }
 
 .btn-coral {
-  background-color: var(--color-coral-ink);
-  color: var(--color-cream);
-  border-color: var(--color-coral-ink);
+  background-color: var(--color-coral-solid);
+  color: var(--color-on-coral);
+  border-color: var(--color-coral-solid);
 }
 
 .btn-coral:hover {
-  background-color: var(--color-ink);
-  border-color: var(--color-ink);
+  background-color: var(--color-coral-solid-hover);
+  border-color: var(--color-coral-solid-hover);
 }
 
 .details-card {
@@ -1270,7 +1322,7 @@ dialog.dialog-card {
   border-radius: var(--radius-card);
   background-color: var(--color-surface);
   color: var(--color-ink);
-  box-shadow: 0 12px 28px rgba(59, 58, 54, 0.16);
+  box-shadow: 0 12px 28px var(--color-shadow);
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 180ms;
@@ -1307,7 +1359,7 @@ dialog.dialog-card[open]:where(:not([data-closing])) {
 }
 
 dialog.dialog-card::backdrop {
-  background-color: rgba(59, 58, 54, 0);
+  background-color: var(--color-backdrop-clear);
   transition-property: background-color, display, overlay;
   transition-duration: 180ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -1315,12 +1367,12 @@ dialog.dialog-card::backdrop {
 }
 
 dialog.dialog-card[open]:where(:not([data-closing]))::backdrop {
-  background-color: rgba(59, 58, 54, 0.55);
+  background-color: var(--color-backdrop);
 }
 
 @starting-style {
   dialog.dialog-card[open]:where(:not([data-closing]))::backdrop {
-    background-color: rgba(59, 58, 54, 0);
+    background-color: var(--color-backdrop-clear);
   }
 }
 
@@ -1404,7 +1456,7 @@ dialog.dialog-card[open]:where(:not([data-closing]))::backdrop {
     color: var(--color-ink);
     border: 2px solid var(--color-border-strong);
     border-radius: var(--radius-control);
-    box-shadow: 0 8px 20px rgba(59, 58, 54, 0.14);
+    box-shadow: 0 8px 20px var(--color-shadow);
     padding: var(--space-1);
     margin-block-start: var(--space-1);
     min-inline-size: anchor-size(width);

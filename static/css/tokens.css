@@ -24,23 +24,96 @@
 }
 
 :root {
-  /* Core flat palette (no gradients anywhere) */
-  --color-cream: #fbf6ee;
-  --color-surface: #fffdf9;
-  --color-surface-alt: #f4ede0;
-  --color-teal: #0f5257;
-  --color-teal-hover: #0a3d41;
-  --color-teal-bg: #e4efef;
-  --color-coral: #f0735a;
-  --color-coral-ink: #a63b24;
-  --color-coral-bg: #fce7e2;
-  --color-green: #6bae8a;
-  --color-green-ink: #1e5b3e;
-  --color-green-bg: #e4f1e9;
-  --color-ink: #3b3a36;
-  --color-ink-muted: #5d5b54;
-  --color-border: #d9cebc;
-  --color-border-strong: #736d62;
+  color-scheme: light dark;
+
+  /* Raw Light palette tokens (flat, warm editorial paper) */
+  --color-cream-light: #fbf6ee;
+  --color-surface-light: #fffdf9;
+  --color-surface-alt-light: #f4ede0;
+  --color-teal-light: #0f5257;
+  --color-teal-hover-light: #0a3d41;
+  --color-teal-bg-light: #e4efef;
+  --color-on-teal-light: #fbf6ee;
+  --color-coral-light: #f0735a;
+  --color-coral-ink-light: #a63b24;
+  --color-coral-bg-light: #fce7e2;
+  --color-coral-solid-light: #a63b24;
+  --color-coral-solid-hover-light: #7d2917;
+  --color-on-coral-light: #fffdf9;
+  --color-green-light: #6bae8a;
+  --color-green-ink-light: #1e5b3e;
+  --color-green-bg-light: #e4f1e9;
+  --color-ink-light: #3b3a36;
+  --color-ink-muted-light: #5d5b54;
+  --color-border-light: #d9cebc;
+  --color-border-strong-light: #736d62;
+  --color-ratio-ochre-light: #8c6d46;
+  --color-slider-track-light: #c2b6a1;
+  --color-scrollbar-track-light: #efe6d7;
+  --color-scrollbar-thumb-light: #8c8478;
+  --color-backdrop-light: rgba(59, 58, 54, 0.55);
+  --color-backdrop-clear-light: rgba(59, 58, 54, 0);
+  --color-shadow-light: rgba(59, 58, 54, 0.16);
+
+  /* Raw Dark palette tokens (warm espresso/slate, WCAG AA verified) */
+  --color-cream-dark: #171614;
+  --color-surface-dark: #211f1c;
+  --color-surface-alt-dark: #2a2824;
+  --color-teal-dark: #5ab8bd;
+  --color-teal-hover-dark: #72cad0;
+  --color-teal-bg-dark: #183538;
+  --color-on-teal-dark: #0e2426;
+  --color-coral-dark: #f0735a;
+  --color-coral-ink-dark: #ffa896;
+  --color-coral-bg-dark: #36201c;
+  --color-coral-solid-dark: #b94228;
+  --color-coral-solid-hover-dark: #96331d;
+  --color-on-coral-dark: #fffdf9;
+  --color-green-dark: #6bae8a;
+  --color-green-ink-dark: #94d9b2;
+  --color-green-bg-dark: #192d22;
+  --color-ink-dark: #f2ece1;
+  --color-ink-muted-dark: #bdb6a8;
+  --color-border-dark: #46413b;
+  --color-border-strong-dark: #8c8578;
+  --color-ratio-ochre-dark: #c69f68;
+  --color-slider-track-dark: #4a453e;
+  --color-scrollbar-track-dark: #211f1c;
+  --color-scrollbar-thumb-dark: #6e685f;
+  --color-backdrop-dark: rgba(10, 9, 8, 0.72);
+  --color-backdrop-clear-dark: rgba(10, 9, 8, 0);
+  --color-shadow-dark: rgba(0, 0, 0, 0.5);
+
+  /* Active theme tokens (default light fallback for older engines) */
+  --color-cream: var(--color-cream-light);
+  --color-surface: var(--color-surface-light);
+  --color-surface-alt: var(--color-surface-alt-light);
+  --color-teal: var(--color-teal-light);
+  --color-teal-hover: var(--color-teal-hover-light);
+  --color-teal-bg: var(--color-teal-bg-light);
+  --color-on-teal: var(--color-on-teal-light);
+  --color-coral: var(--color-coral-light);
+  --color-coral-ink: var(--color-coral-ink-light);
+  --color-coral-bg: var(--color-coral-bg-light);
+  --color-coral-solid: var(--color-coral-solid-light);
+  --color-coral-solid-hover: var(--color-coral-solid-hover-light);
+  --color-on-coral: var(--color-on-coral-light);
+  --color-green: var(--color-green-light);
+  --color-green-ink: var(--color-green-ink-light);
+  --color-green-bg: var(--color-green-bg-light);
+  --color-ink: var(--color-ink-light);
+  --color-ink-muted: var(--color-ink-muted-light);
+  --color-border: var(--color-border-light);
+  --color-border-strong: var(--color-border-strong-light);
+  --color-ratio-ochre: var(--color-ratio-ochre-light);
+  --color-slider-track: var(--color-slider-track-light);
+  --color-scrollbar-track: var(--color-scrollbar-track-light);
+  --color-scrollbar-thumb: var(--color-scrollbar-thumb-light);
+  --color-backdrop: var(--color-backdrop-light);
+  --color-backdrop-clear: var(--color-backdrop-clear-light);
+  --color-shadow: var(--color-shadow-light);
+
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
 
   /* Typography */
   --font-sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -67,6 +140,146 @@
   --sidebar-width: 14.5rem;
   --bottom-nav-height: 4.5rem;
   --target-size: 2.5rem;
+}
+
+/* Override root color-scheme from <meta name="color-scheme"> toggle */
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]),
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* Legacy fallback for browsers without CSS light-dark() */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --color-cream: var(--color-cream-dark);
+    --color-surface: var(--color-surface-dark);
+    --color-surface-alt: var(--color-surface-alt-dark);
+    --color-teal: var(--color-teal-dark);
+    --color-teal-hover: var(--color-teal-hover-dark);
+    --color-teal-bg: var(--color-teal-bg-dark);
+    --color-on-teal: var(--color-on-teal-dark);
+    --color-coral: var(--color-coral-dark);
+    --color-coral-ink: var(--color-coral-ink-dark);
+    --color-coral-bg: var(--color-coral-bg-dark);
+    --color-coral-solid: var(--color-coral-solid-dark);
+    --color-coral-solid-hover: var(--color-coral-solid-hover-dark);
+    --color-on-coral: var(--color-on-coral-dark);
+    --color-green: var(--color-green-dark);
+    --color-green-ink: var(--color-green-ink-dark);
+    --color-green-bg: var(--color-green-bg-dark);
+    --color-ink: var(--color-ink-dark);
+    --color-ink-muted: var(--color-ink-muted-dark);
+    --color-border: var(--color-border-dark);
+    --color-border-strong: var(--color-border-strong-dark);
+    --color-ratio-ochre: var(--color-ratio-ochre-dark);
+    --color-slider-track: var(--color-slider-track-dark);
+    --color-scrollbar-track: var(--color-scrollbar-track-dark);
+    --color-scrollbar-thumb: var(--color-scrollbar-thumb-dark);
+    --color-backdrop: var(--color-backdrop-dark);
+    --color-backdrop-clear: var(--color-backdrop-clear-dark);
+    --color-shadow: var(--color-shadow-dark);
+  }
+}
+
+html[data-theme="light"] {
+  --color-cream: var(--color-cream-light);
+  --color-surface: var(--color-surface-light);
+  --color-surface-alt: var(--color-surface-alt-light);
+  --color-teal: var(--color-teal-light);
+  --color-teal-hover: var(--color-teal-hover-light);
+  --color-teal-bg: var(--color-teal-bg-light);
+  --color-on-teal: var(--color-on-teal-light);
+  --color-coral: var(--color-coral-light);
+  --color-coral-ink: var(--color-coral-ink-light);
+  --color-coral-bg: var(--color-coral-bg-light);
+  --color-coral-solid: var(--color-coral-solid-light);
+  --color-coral-solid-hover: var(--color-coral-solid-hover-light);
+  --color-on-coral: var(--color-on-coral-light);
+  --color-green: var(--color-green-light);
+  --color-green-ink: var(--color-green-ink-light);
+  --color-green-bg: var(--color-green-bg-light);
+  --color-ink: var(--color-ink-light);
+  --color-ink-muted: var(--color-ink-muted-light);
+  --color-border: var(--color-border-light);
+  --color-border-strong: var(--color-border-strong-light);
+  --color-ratio-ochre: var(--color-ratio-ochre-light);
+  --color-slider-track: var(--color-slider-track-light);
+  --color-scrollbar-track: var(--color-scrollbar-track-light);
+  --color-scrollbar-thumb: var(--color-scrollbar-thumb-light);
+  --color-backdrop: var(--color-backdrop-light);
+  --color-backdrop-clear: var(--color-backdrop-clear-light);
+  --color-shadow: var(--color-shadow-light);
+}
+
+html[data-theme="dark"] {
+  --color-cream: var(--color-cream-dark);
+  --color-surface: var(--color-surface-dark);
+  --color-surface-alt: var(--color-surface-alt-dark);
+  --color-teal: var(--color-teal-dark);
+  --color-teal-hover: var(--color-teal-hover-dark);
+  --color-teal-bg: var(--color-teal-bg-dark);
+  --color-on-teal: var(--color-on-teal-dark);
+  --color-coral: var(--color-coral-dark);
+  --color-coral-ink: var(--color-coral-ink-dark);
+  --color-coral-bg: var(--color-coral-bg-dark);
+  --color-coral-solid: var(--color-coral-solid-dark);
+  --color-coral-solid-hover: var(--color-coral-solid-hover-dark);
+  --color-on-coral: var(--color-on-coral-dark);
+  --color-green: var(--color-green-dark);
+  --color-green-ink: var(--color-green-ink-dark);
+  --color-green-bg: var(--color-green-bg-dark);
+  --color-ink: var(--color-ink-dark);
+  --color-ink-muted: var(--color-ink-muted-dark);
+  --color-border: var(--color-border-dark);
+  --color-border-strong: var(--color-border-strong-dark);
+  --color-ratio-ochre: var(--color-ratio-ochre-dark);
+  --color-slider-track: var(--color-slider-track-dark);
+  --color-scrollbar-track: var(--color-scrollbar-track-dark);
+  --color-scrollbar-thumb: var(--color-scrollbar-thumb-dark);
+  --color-backdrop: var(--color-backdrop-dark);
+  --color-backdrop-clear: var(--color-backdrop-clear-dark);
+  --color-shadow: var(--color-shadow-dark);
+}
+
+/* Modern CSS light-dark() follows computed color-scheme seamlessly */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --color-cream: light-dark(var(--color-cream-light), var(--color-cream-dark));
+    --color-surface: light-dark(var(--color-surface-light), var(--color-surface-dark));
+    --color-surface-alt: light-dark(var(--color-surface-alt-light), var(--color-surface-alt-dark));
+    --color-teal: light-dark(var(--color-teal-light), var(--color-teal-dark));
+    --color-teal-hover: light-dark(var(--color-teal-hover-light), var(--color-teal-hover-dark));
+    --color-teal-bg: light-dark(var(--color-teal-bg-light), var(--color-teal-bg-dark));
+    --color-on-teal: light-dark(var(--color-on-teal-light), var(--color-on-teal-dark));
+    --color-coral: light-dark(var(--color-coral-light), var(--color-coral-dark));
+    --color-coral-ink: light-dark(var(--color-coral-ink-light), var(--color-coral-ink-dark));
+    --color-coral-bg: light-dark(var(--color-coral-bg-light), var(--color-coral-bg-dark));
+    --color-coral-solid: light-dark(var(--color-coral-solid-light), var(--color-coral-solid-dark));
+    --color-coral-solid-hover: light-dark(
+      var(--color-coral-solid-hover-light),
+      var(--color-coral-solid-hover-dark)
+    );
+    --color-on-coral: light-dark(var(--color-on-coral-light), var(--color-on-coral-dark));
+    --color-green: light-dark(var(--color-green-light), var(--color-green-dark));
+    --color-green-ink: light-dark(var(--color-green-ink-light), var(--color-green-ink-dark));
+    --color-green-bg: light-dark(var(--color-green-bg-light), var(--color-green-bg-dark));
+    --color-ink: light-dark(var(--color-ink-light), var(--color-ink-dark));
+    --color-ink-muted: light-dark(var(--color-ink-muted-light), var(--color-ink-muted-dark));
+    --color-border: light-dark(var(--color-border-light), var(--color-border-dark));
+    --color-border-strong: light-dark(var(--color-border-strong-light), var(--color-border-strong-dark));
+    --color-ratio-ochre: light-dark(var(--color-ratio-ochre-light), var(--color-ratio-ochre-dark));
+    --color-slider-track: light-dark(var(--color-slider-track-light), var(--color-slider-track-dark));
+    --color-scrollbar-track: light-dark(var(--color-scrollbar-track-light), var(--color-scrollbar-track-dark));
+    --color-scrollbar-thumb: light-dark(var(--color-scrollbar-thumb-light), var(--color-scrollbar-thumb-dark));
+    --color-backdrop: light-dark(var(--color-backdrop-light), var(--color-backdrop-dark));
+    --color-backdrop-clear: light-dark(var(--color-backdrop-clear-light), var(--color-backdrop-clear-dark));
+    --color-shadow: light-dark(var(--color-shadow-light), var(--color-shadow-dark));
+  }
 }
 
 @media (pointer: coarse) {

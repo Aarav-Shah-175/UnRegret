@@ -659,6 +659,18 @@
     });
   }
 
+  /* 14. Light/dark theme toggle synced with theme.js */
+  function initThemeToggle() {
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-theme-toggle]");
+      if (!btn || !window.UnRegretTheme) return;
+      window.UnRegretTheme.toggle();
+    });
+    if (window.UnRegretTheme) {
+      window.UnRegretTheme.sync();
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initOnboardingWizard();
     initWiredOnboardingChips();
@@ -673,5 +685,6 @@
     initAutoDismissBanners();
     initRequestFeedback();
     initSmoothSwaps();
+    initThemeToggle();
   });
 })();
