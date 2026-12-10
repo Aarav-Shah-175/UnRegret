@@ -24,15 +24,20 @@ def test_home_renders_without_ai_or_gmail(client: Client) -> None:
     body = response.content.decode("utf-8")
     assert "UnRegret" in body
     assert "favicon.svg" in body
+    assert '<meta name="description"' in body
+    assert 'property="og:title"' in body
+    assert 'property="og:description"' in body
     assert "does not provide financial, legal, or" in body
 
 
 def test_favicon_does_not_404(client: Client) -> None:
-    """Legacy /favicon.ico requests do not return 404."""
+    """Legacy /favicon.ico serves bundled SVG favicon or 204 cleanly."""
     response = client.get("/favicon.ico")
-    assert response.status_code in (200, 204)
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("image/svg+xml")
 
 
+@pytest.mark.django_db
 def test_health_endpoint_defaults(client: Client) -> None:
     """Health endpoint returns expected JSON payload with feature flags."""
     response = client.get("/health/")
@@ -45,6 +50,7 @@ def test_health_endpoint_defaults(client: Client) -> None:
     }
 
 
+@pytest.mark.django_db
 @override_settings(APP_NAME="CalmLedger")
 def test_app_name_is_configurable(client: Client) -> None:
     """Changing APP_NAME updates rendered output and health response."""

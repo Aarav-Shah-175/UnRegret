@@ -488,3 +488,20 @@ def test_brevo_api_email_backend_sends_payload_and_handles_errors() -> None:
     )
     with patch("notifications.email_backends.urlopen", side_effect=_raise_http_error):
         assert silent_backend.send_messages([msg]) == 0
+
+
+@pytest.mark.django_db
+@override_settings(SCHEDULER_TOKEN="cron-test-token-500")
+def test_cron_view_returns_clean_json_500_on_unexpected_exception(client: Client) -> None:
+    """Unhandled scheduler failures return JSON 500 without leaking Python tracebacks."""
+    with patch("notifications.views.run_scheduled_jobs", side_effect=RuntimeError("db timeout")):
+        resp = client.post(
+            "/notifications/cron/",
+            HTTP_X_SCHEDULER_TOKEN="cron-test-token-500",
+        )
+    assert resp.status_code == 500
+    assert resp["Content-Type"].startswith("application/json")
+    body = resp.json()
+    assert body["status"] == "error"
+    assert "db timeout" not in resp.content.decode("utf-8")
+    assert "Traceback" not in resp.content.decode("utf-8")

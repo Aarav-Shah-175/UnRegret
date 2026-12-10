@@ -250,3 +250,41 @@ def test_cross_user_isolation_and_delete_my_data(client: Client) -> None:
     assert Commitment.objects.filter(pk=comm_b.pk, user=user_b).exists()
     assert MemoryNote.objects.filter(user=user_b, text="User B secret note").exists()
     assert Notification.objects.filter(user=user_b, idempotency_key="notif-b-1").exists()
+
+
+@pytest.mark.django_db
+def test_env_gated_demo_login_requires_flag_and_valid_passcode(client: Client) -> None:
+    """Demo login stays 404 unless DEMO_LOGIN_ENABLED + DEMO_LOGIN_PASSWORD are both set."""
+    # Disabled by default
+    with override_settings(DEBUG=False, DEMO_LOGIN_ENABLED=False, DEMO_LOGIN_PASSWORD=""):
+        assert "Preview workspace" not in client.get("/accounts/login/").content.decode("utf-8")
+        assert client.post("/accounts/demo-login/", {"passcode": "anything"}).status_code == 404
+
+    # Flag enabled without passcode must stay closed (404)
+    with override_settings(DEBUG=False, DEMO_LOGIN_ENABLED=True, DEMO_LOGIN_PASSWORD=""):
+        assert "Preview workspace" not in client.get("/accounts/login/").content.decode("utf-8")
+        assert client.post("/accounts/demo-login/", {"passcode": ""}).status_code == 404
+
+    # Enabled with passcode in prod mode (DEBUG=False): wrong passcode -> 403, right -> 302 + seeded
+    with override_settings(
+        DEBUG=False,
+        DEMO_LOGIN_ENABLED=True,
+        DEMO_LOGIN_EMAIL="demo-prod@unregret.local",
+        DEMO_LOGIN_PASSWORD="correct-demo-passcode",  # noqa: S106
+    ):
+        assert client.get("/accounts/demo-login/").status_code == 405
+        login_html = client.get("/accounts/login/").content.decode("utf-8")
+        assert "Preview workspace" in login_html
+
+        bad = client.post("/accounts/demo-login/", {"passcode": "wrong-pass"})
+        assert bad.status_code == 403
+        assert "did not match" in bad.content.decode("utf-8")
+
+        ok = client.post("/accounts/demo-login/", {"passcode": "correct-demo-passcode"})
+        assert ok.status_code == 302
+        assert ok.url == "/"
+
+        dash_html = client.get("/").content.decode("utf-8")
+        assert "CityFit Gym" in dash_html
+        demo_user = User.objects.get(email="demo-prod@unregret.local")
+        assert Commitment.objects.filter(user=demo_user, confirmed=True).count() == 4

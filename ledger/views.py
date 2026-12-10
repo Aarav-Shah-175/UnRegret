@@ -1,10 +1,12 @@
 """HTTP views for the Regret Ledger, promises, check-ins, and commitment actions."""
 
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -71,8 +73,22 @@ def commitment_list_view(request: HttpRequest) -> HttpResponse:
     if verdict_filter != "all":
         summaries = [s for s in summaries if s.worth.verdict == verdict_filter]
 
+    page_obj = Paginator(summaries, 12).get_page(request.GET.get("page"))
+    active_params = urlencode(
+        {
+            k: v
+            for k, v in (
+                ("status", status_filter),
+                ("scope", scope_filter),
+                ("verdict", verdict_filter),
+            )
+            if v != "all"
+        }
+    )
+    query_prefix = f"{active_params}&" if active_params else ""
+
     total_count = Commitment.objects.filter(user=request.user, confirmed=True).count()
-    upcoming_timeline = get_upcoming_timeline(request.user, profile=profile, window_days=30)
+    upcoming_timeline = get_upcoming_timeline(request.user, profile=profile, window_days=30)[:15]
 
     return render(
         request,
@@ -82,7 +98,9 @@ def commitment_list_view(request: HttpRequest) -> HttpResponse:
             "active_nav": "ledger",
             "profile": profile,
             "role_config": role_config,
-            "summaries": summaries,
+            "summaries": page_obj.object_list,
+            "page_obj": page_obj,
+            "query_prefix": query_prefix,
             "status_filter": status_filter,
             "scope_filter": scope_filter,
             "verdict_filter": verdict_filter,

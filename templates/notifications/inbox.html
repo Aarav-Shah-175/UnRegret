@@ -43,6 +43,7 @@
       {% for item in notifications %}
         {% include "notifications/partials/notification_item.html" %}
       {% endfor %}
+      {% include "partials/pagination.html" with page_obj=page_obj query_prefix="" %}
     {% else %}
       <section class="card empty-state" aria-labelledby="no-notifs-heading">
         {% include "partials/illustration_empty.html" %}

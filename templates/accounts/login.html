@@ -42,6 +42,27 @@
       {% endif %}
     </section>
 
+    {% if DEMO_LOGIN_READY %}
+      <section class="card card-soft" aria-labelledby="demo-login-heading">
+        <div class="meta-row">
+          <h2 id="demo-login-heading">Preview workspace</h2>
+          <span class="badge badge-okay">Seeded account</span>
+        </div>
+        <p class="hint">Sign in to the seeded sample ledger with the preview access code to explore live commitments, check-ins, and reports.</p>
+        <form method="post" action="{% url 'accounts:demo_login' %}">
+          {% csrf_token %}
+          {% if demo_error %}
+            <p class="hint" role="alert" style="color: var(--color-coral-ink);">{{ demo_error }}</p>
+          {% endif %}
+          <div class="field">
+            <label for="id_demo_passcode">Access code</label>
+            <input class="input" id="id_demo_passcode" name="passcode" type="password" autocomplete="current-password" required>
+          </div>
+          <button class="btn btn-secondary" type="submit">Open preview workspace</button>
+        </form>
+      </section>
+    {% endif %}
+
     {% if DEBUG and dev_form %}
       <section class="card card-soft" aria-labelledby="dev-login-heading">
         <div class="meta-row">

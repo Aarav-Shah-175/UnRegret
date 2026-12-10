@@ -5,6 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="description" content="{% block meta_description %}Track subscriptions, bills, and memberships against real usage so you keep what is worth it and skip the regret.{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}{{ app_name }} — Keep what you actually use{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}A calm, supportive regret and worthiness tracker comparing promised usage against real check-ins.{% endblock %}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ app_name }}">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
   <meta name="htmx-config" content='{"allowEval":false}'>
   <script src="{% static 'js/theme.js' %}"></script>
   <title>{% block title %}{{ app_name }}{% endblock %}</title>

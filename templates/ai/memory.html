@@ -53,7 +53,7 @@
     </section>
 
     <section aria-labelledby="saved-memories-heading">
-      <h2 id="saved-memories-heading" style="margin-block-end: 0.75rem;">Saved memory items ({{ memories|length }})</h2>
+      <h2 id="saved-memories-heading" style="margin-block-end: 0.75rem;">Saved memory items ({% if total_memories is not None %}{{ total_memories }}{% else %}{{ memories|length }}{% endif %})</h2>
 
       {% if memories %}
         <div class="stack">
@@ -97,6 +97,7 @@
             </article>
           {% endfor %}
         </div>
+        {% include "partials/pagination.html" with page_obj=page_obj query_prefix="" %}
       {% else %}
         <section class="card empty-state" aria-labelledby="empty-mem-heading">
           {% include "partials/illustration_empty.html" %}

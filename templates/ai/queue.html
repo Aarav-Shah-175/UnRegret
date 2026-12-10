@@ -47,7 +47,7 @@
 
     <section aria-labelledby="queue-list-heading">
       <div class="meta-row" style="margin-block-end: 0.75rem;">
-        <h2 id="queue-list-heading" style="margin: 0;">Waiting for your tap ({{ queue_items|length }})</h2>
+        <h2 id="queue-list-heading" style="margin: 0;">Waiting for your tap ({% if total_queue_count is not None %}{{ total_queue_count }}{% else %}{{ queue_items|length }}{% endif %})</h2>
       </div>
 
       {% if queue_items %}
@@ -56,6 +56,7 @@
             {% include "ai/partials/queue_item.html" %}
           {% endfor %}
         </div>
+        {% include "partials/pagination.html" with page_obj=page_obj query_prefix="" %}
       {% else %}
         <section class="card empty-state" aria-labelledby="empty-queue-heading">
           {% include "partials/illustration_empty.html" %}

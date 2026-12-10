@@ -49,7 +49,10 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-due_at"]
-        indexes = [models.Index(fields=["user", "due_at"])]
+        indexes = [
+            models.Index(fields=["user", "due_at"]),
+            models.Index(fields=["user", "read_at"]),
+        ]
 
     def __str__(self) -> str:
         """Return notification kind and user."""

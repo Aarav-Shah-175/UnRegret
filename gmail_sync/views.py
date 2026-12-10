@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -28,6 +30,7 @@ from ledger.models import Commitment
 
 _SESSION_STATE_KEY = "gmail_oauth_state"
 _SESSION_VERIFIER_KEY = "gmail_oauth_code_verifier"
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -137,8 +140,15 @@ def gmail_sync_view(request: HttpRequest) -> HttpResponse:
     """Scan Gmail messages for bills/receipts into 'Check these' unconfirmed queue."""
     try:
         outcome = sync_user_gmail(request.user)
-    except (GmailConfigurationError, GmailPermissionError) as exc:
+    except (GmailConfigurationError, GmailPermissionError, TokenCryptoError) as exc:
         messages.error(request, str(exc))
+        return redirect("gmail_sync:connect")
+    except Exception:  # noqa: BLE001 - avoid exposing internal network/SDK tracebacks
+        logger.exception("gmail_sync_unexpected_error user_id=%s", request.user.pk)
+        messages.error(
+            request,
+            "Could not scan Gmail right now — manual tracking keeps working calmly.",
+        )
         return redirect("gmail_sync:connect")
 
     if outcome.token_expired:

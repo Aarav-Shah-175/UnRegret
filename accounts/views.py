@@ -1,17 +1,20 @@
 """HTTP views for auth, onboarding, settings, privacy, export, and deletion."""
 
 import json
+import secrets
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.core.management import call_command
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.forms import (
     DeleteAccountForm,
+    DemoLoginForm,
     DevLoginForm,
     OnboardingStep1Form,
     OnboardingStep2Form,
@@ -29,6 +32,7 @@ from accounts.services import (
     update_profile_settings,
 )
 from gmail_sync.services import get_connection_for_user
+from ledger.models import Commitment
 
 ONBOARDING_STEPS: dict[int, dict[str, str]] = {
     1: {
@@ -86,6 +90,51 @@ def dev_login_view(request: HttpRequest) -> HttpResponse:
     user = dev_login_or_create_user(form.cleaned_data["email"])
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return redirect("accounts:post_login")
+
+
+def demo_login_view(request: HttpRequest) -> HttpResponse:
+    """Sign in to seeded demo workspace when env-gated demo access is explicitly enabled."""
+    expected_passcode = str(getattr(settings, "DEMO_LOGIN_PASSWORD", "") or "").strip()
+    if not getattr(settings, "DEMO_LOGIN_ENABLED", False) or not expected_passcode:
+        raise Http404("Not found")
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    form = DemoLoginForm(request.POST)
+    if not form.is_valid():
+        return render(
+            request,
+            "accounts/login.html",
+            {
+                "app_name": settings.APP_NAME,
+                "dev_form": DevLoginForm() if settings.DEBUG else None,
+                "demo_error": "Enter the demo access code to continue.",
+            },
+            status=400,
+        )
+
+    provided_passcode = str(form.cleaned_data["passcode"]).strip()
+    if not secrets.compare_digest(
+        provided_passcode.encode("utf-8"),
+        expected_passcode.encode("utf-8"),
+    ):
+        return render(
+            request,
+            "accounts/login.html",
+            {
+                "app_name": settings.APP_NAME,
+                "dev_form": DevLoginForm() if settings.DEBUG else None,
+                "demo_error": "That demo access code did not match.",
+            },
+            status=403,
+        )
+
+    demo_email = str(getattr(settings, "DEMO_LOGIN_EMAIL", "") or "demo@unregret.local").strip()
+    user = dev_login_or_create_user(demo_email, first_name="Aarav")
+    if not Commitment.objects.filter(user=user).exists():
+        call_command("seed_demo", email=user.email)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return redirect("home")
 
 
 @require_POST

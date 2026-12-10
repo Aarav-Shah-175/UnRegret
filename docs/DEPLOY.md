@@ -71,14 +71,14 @@ Once your host gives you a live HTTPS domain (for example `https://unregret-pilo
 Pick one host below (never commit secrets into Git):
 
 ### Option A: Render Free Web Service + External PostgreSQL (Neon or Supabase)
-1. Push your repository branch (`main` or `phase/10-deploy-pilot`) to GitHub.
+1. Push your repository branch (`main`) to GitHub. A ready-to-use [`render.yaml`](../render.yaml) Blueprint is included alongside `build.sh` and `Procfile`.
 2. Create a free PostgreSQL database on **Supabase** (or Neon) and copy its connection string into `DATABASE_URL` (SSL `sslmode=require` is applied automatically for PostgreSQL in `config/settings/base.py`). On **Supabase**, choose **Connect -> Connection String -> Type: URI -> Method: Session pooler (`port 5432`)**, because Render Free only supports IPv4 outbound networking (Direct connection is IPv6-only, while Transaction pooler port `6543` conflicts with `psycopg3` prepared statements).
-3. Create a **Web Service** on Render connected to your GitHub repo:
+3. Create a **Web Service** (or Blueprint sync via `render.yaml`) on Render connected to your GitHub repo:
    - **Runtime:** Python (`3.12.10` via `.python-version` and `PYTHON_VERSION=3.12.10`)
-   - **Build Command:** `./build.sh` *(installs `requirements.txt`, collects WhiteNoise static assets, and runs `migrate --noinput`)*
-   - **Start Command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60`
-   - **Health Check Path:** `/health/`
-4. Add the environment variables from Section 1 (`DJANGO_SETTINGS_MODULE=config.settings.prod`, `SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS=.onrender.com`, `CSRF_TRUSTED_ORIGINS=https://*.onrender.com`, `BREVO_API_KEY=...`, `EMAIL_BACKEND=notifications.email_backends.BrevoApiEmailBackend`, `DEFAULT_FROM_EMAIL`, Google OAuth keys, Groq keys, `FERNET_KEY`). Note: Render Free blocks outbound SMTP ports (`25`, `465`, `587`), so `BrevoApiEmailBackend` uses HTTPS (`https://api.brevo.com/v3/smtp/email`) on port `443`.
+   - **Build Command:** `./build.sh` *(installs `requirements.txt`, collects WhiteNoise static assets, runs `migrate --noinput`, creates `unregret_cache` via `createcachetable`, and seeds demo data when `DEMO_LOGIN_ENABLED=true`)*
+   - **Start Command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60` *(single worker + 4 threads fits Render Free's 512 MB RAM budget cleanly)*
+   - **Health Check Path:** `/health/` *(executes `SELECT 1` DB check and is exempt from `SECURE_SSL_REDIRECT`)*
+4. Add the environment variables from Section 1 (`DJANGO_SETTINGS_MODULE=config.settings.prod`, `SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS=unregret.onrender.com,.onrender.com`, `CSRF_TRUSTED_ORIGINS=https://unregret.onrender.com,https://*.onrender.com`, `TRUST_PROXY_IP_HEADERS=true`, `BREVO_API_KEY=...`, `EMAIL_BACKEND=notifications.email_backends.BrevoApiEmailBackend`, `DEFAULT_FROM_EMAIL`, Google OAuth keys, Groq keys, `FERNET_KEY`). For a live demo account alongside Google Sign-In, also set `DEMO_LOGIN_ENABLED=true` and a strong `DEMO_LOGIN_PASSWORD` (keep `DEMO_LOGIN_ENABLED=false` otherwise). Note: Render Free blocks outbound SMTP ports (`25`, `465`, `587`), so `BrevoApiEmailBackend` uses HTTPS (`https://api.brevo.com/v3/smtp/email`) on port `443`.
 5. **15-minute scheduler on Render Free:** Render Free web services sleep when idle and do not include free native cron jobs. Set `SCHEDULER_TOKEN` in Render env vars, then add a free monitor on **cron-job.org** (or GitHub Actions `schedule`) every 15 minutes sending:
    - Method: `POST`
    - URL: `https://<app>.onrender.com/notifications/cron/`

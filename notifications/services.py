@@ -53,9 +53,12 @@ class SchedulerRunReport:
     monthly_reports_created: int = 0
 
 
-def list_user_notifications(user: AbstractBaseUser, *, limit: int = 40) -> QuerySet[Notification]:
+def list_user_notifications(
+    user: AbstractBaseUser, *, limit: int | None = 40
+) -> QuerySet[Notification]:
     """Return newest notifications strictly scoped to ``user``."""
-    return Notification.objects.filter(user=user).order_by("-due_at", "-id")[:limit]
+    qs = Notification.objects.filter(user=user).order_by("-due_at", "-id")
+    return qs[:limit] if limit is not None else qs
 
 
 def get_unread_notification_count(user: AbstractBaseUser) -> int:

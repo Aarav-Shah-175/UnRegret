@@ -1,6 +1,9 @@
 """Views for Phase 0 health/favicon and Phase 1 clickable UI skin."""
 
+import logging
+
 from django.conf import settings
+from django.db import connection
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
@@ -279,8 +282,21 @@ def skin_settings_view(request: HttpRequest) -> HttpResponse:
     )
 
 
+_DEFAULT_LOGGER = logging.getLogger(__name__)
+
+
 def health_view(request: HttpRequest) -> JsonResponse:
-    """Return a minimal JSON health payload without sensitive data."""
+    """Verify database connectivity and return a minimal JSON health payload."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except Exception:  # noqa: BLE001 - report 503 cleanly without leaking DB error details
+        _DEFAULT_LOGGER.exception("healthcheck_db_failed")
+        return JsonResponse(
+            {"status": "error", "detail": "Database unavailable."},
+            status=503,
+        )
     return JsonResponse(
         {
             "status": "ok",
@@ -292,5 +308,12 @@ def health_view(request: HttpRequest) -> JsonResponse:
 
 
 def favicon_view(request: HttpRequest) -> HttpResponse:
-    """Serve an empty 204 response for legacy /favicon.ico requests."""
+    """Serve the bundled SVG favicon cleanly for legacy /favicon.ico requests."""
+    svg_path = settings.BASE_DIR / "static" / "img" / "favicon.svg"
+    if svg_path.is_file():
+        return HttpResponse(
+            svg_path.read_bytes(),
+            content_type="image/svg+xml",
+            status=200,
+        )
     return HttpResponse(status=204)

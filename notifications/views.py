@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
 from dataclasses import asdict
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.csrf import csrf_exempt
@@ -23,13 +25,17 @@ from notifications.services import (
     run_scheduled_jobs,
 )
 
+logger = logging.getLogger(__name__)
+
 
 @login_required
 def notifications_inbox_view(request: HttpRequest) -> HttpResponse:
-    """Display unread and recent in-app reminders scoped to request.user."""
+    """Display paginated unread and recent in-app reminders scoped to request.user."""
     profile = get_or_create_profile(request.user)
-    items = list(list_user_notifications(request.user))
+    notif_qs = list_user_notifications(request.user, limit=None)
+    page_obj = Paginator(notif_qs, 20).get_page(request.GET.get("page"))
     unread_count = get_unread_notification_count(request.user)
+    request._unread_notifications_count = unread_count  # type: ignore[attr-defined]
 
     return render(
         request,
@@ -38,7 +44,8 @@ def notifications_inbox_view(request: HttpRequest) -> HttpResponse:
             "app_name": settings.APP_NAME,
             "active_nav": "notifications",
             "profile": profile,
-            "notifications": items,
+            "notifications": page_obj.object_list,
+            "page_obj": page_obj,
             "unread_count": unread_count,
         },
     )
@@ -114,5 +121,12 @@ def notification_cron_view(request: HttpRequest) -> HttpResponse:
     ):
         return JsonResponse({"detail": "Invalid scheduler token."}, status=403)
 
-    report = run_scheduled_jobs()
+    try:
+        report = run_scheduled_jobs()
+    except Exception:  # noqa: BLE001 - return clean JSON 500 without leaking traceback
+        logger.exception("notification_cron_failed")
+        return JsonResponse(
+            {"status": "error", "detail": "Scheduled job execution failed."},
+            status=500,
+        )
     return JsonResponse({"status": "ok", **asdict(report)})

@@ -170,6 +170,18 @@ class DevLoginForm(forms.Form):
     email = forms.EmailField(label="Dev account email", initial="aarav@example.com")
 
 
+class DemoLoginForm(forms.Form):
+    """Env-gated preview workspace sign-in form requiring configured demo passcode."""
+
+    passcode = forms.CharField(
+        max_length=128,
+        label="Demo access code",
+        widget=forms.PasswordInput(
+            attrs={"class": "input", "autocomplete": "current-password"},
+        ),
+    )
+
+
 class DeleteAccountForm(forms.Form):
     """Explicit confirmation form before deleting all user data."""
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -24,6 +25,7 @@ from ai.services import (
     confirm_pending_commitment,
     dismiss_pending_commitment,
     get_pending_commitment_or_404,
+    list_pending_queue,
     paste_and_queue_receipt,
 )
 from gmail_sync.services import get_connection_for_user
@@ -34,9 +36,11 @@ from ledger.services import update_commitment_for_user
 
 @login_required
 def queue_list_view(request: HttpRequest) -> HttpResponse:
-    """Render 'Check these' pending items and the 'Paste a receipt' form."""
+    """Render paginated 'Check these' pending items and the 'Paste a receipt' form."""
     profile = get_or_create_profile(request.user)
-    queue_items = build_queue_view_data(request.user)
+    pending_qs = list_pending_queue(request.user)
+    page_obj = Paginator(pending_qs, 12).get_page(request.GET.get("page"))
+    queue_items = build_queue_view_data(request.user, items=page_obj.object_list)
     gmail_connection = get_connection_for_user(request.user)
     return render(
         request,
@@ -46,6 +50,8 @@ def queue_list_view(request: HttpRequest) -> HttpResponse:
             "active_nav": "queue",
             "profile": profile,
             "queue_items": queue_items,
+            "total_queue_count": page_obj.paginator.count,
+            "page_obj": page_obj,
             "paste_form": PasteReceiptForm(),
             "ai_enabled": getattr(settings, "AI_ENABLED", False),
             "gmail_enabled": getattr(settings, "GMAIL_ENABLED", False),
@@ -71,7 +77,9 @@ def queue_paste_view(request: HttpRequest) -> HttpResponse:
         )
         return redirect("ai:queue")
 
-    queue_items = build_queue_view_data(request.user)
+    pending_qs = list_pending_queue(request.user)
+    page_obj = Paginator(pending_qs, 12).get_page(request.GET.get("page"))
+    queue_items = build_queue_view_data(request.user, items=page_obj.object_list)
     return render(
         request,
         "ai/queue.html",
@@ -79,6 +87,8 @@ def queue_paste_view(request: HttpRequest) -> HttpResponse:
             "app_name": settings.APP_NAME,
             "active_nav": "queue",
             "queue_items": queue_items,
+            "total_queue_count": page_obj.paginator.count,
+            "page_obj": page_obj,
             "paste_form": form,
             "ai_enabled": getattr(settings, "AI_ENABLED", False),
         },
@@ -186,14 +196,16 @@ def memory_list_view(request: HttpRequest) -> HttpResponse:
     else:
         form = MemoryNoteForm()
 
-    memories = list(list_user_memories(request.user))
+    page_obj = Paginator(list_user_memories(request.user), 20).get_page(request.GET.get("page"))
     return render(
         request,
         "ai/memory.html",
         {
             "app_name": settings.APP_NAME,
             "active_nav": "settings",
-            "memories": memories,
+            "memories": page_obj.object_list,
+            "total_memories": page_obj.paginator.count,
+            "page_obj": page_obj,
             "form": form,
             "ai_enabled": getattr(settings, "AI_ENABLED", False),
         },

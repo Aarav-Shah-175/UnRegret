@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -34,11 +35,16 @@ def list_pending_queue(user: AbstractBaseUser) -> QuerySet[Commitment]:
     return Commitment.objects.filter(user=user, confirmed=False).order_by("-created_at")
 
 
-def build_queue_view_data(user: AbstractBaseUser) -> list[QueueItemViewData]:
+def build_queue_view_data(
+    user: AbstractBaseUser,
+    *,
+    items: Sequence[Commitment] | None = None,
+) -> list[QueueItemViewData]:
     """Attach localized formatting and missing-field hints for pending queue items."""
     profile = get_or_create_profile(user)
+    target_items = items if items is not None else list_pending_queue(user)
     rows: list[QueueItemViewData] = []
-    for item in list_pending_queue(user):
+    for item in target_items:
         missing: list[str] = []
         if item.merchant in ("Unidentified Merchant", "Unknown"):
             missing.append("Merchant name unclear")

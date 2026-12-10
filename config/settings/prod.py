@@ -17,6 +17,7 @@ if not ALLOWED_HOSTS:
     raise ImproperlyConfigured("Set ALLOWED_HOSTS (or RENDER_EXTERNAL_HOSTNAME) in production.")
 
 SECURE_SSL_REDIRECT: bool = env.bool("SECURE_SSL_REDIRECT", default=True)
+SECURE_REDIRECT_EXEMPT: list[str] = [r"^health/$"]
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
@@ -36,6 +37,21 @@ SECURE_HSTS_PRELOAD = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+TRUST_PROXY_IP_HEADERS: bool = env.bool("TRUST_PROXY_IP_HEADERS", default=True)
+WHITENOISE_MAX_AGE: int = env.int("WHITENOISE_MAX_AGE", default=86400)
+
+# Share rate-limit counters, Allauth throttling, and AI token budgets across workers/restarts.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "unregret_cache",
+        "TIMEOUT": 3600,
+        "OPTIONS": {
+            "MAX_ENTRIES": 5000,
+            "CULL_FREQUENCY": 4,
+        },
+    }
+}
 
 # Render Free blocks outbound SMTP ports (25/465/587): use Brevo HTTP API when BREVO_API_KEY is set
 if not env.str("EMAIL_BACKEND", default="").strip() and BREVO_API_KEY:

@@ -1243,6 +1243,12 @@ input[type="range"].flat-range::-moz-range-thumb {
   transition-behavior: allow-discrete;
 }
 
+.status-banner-error {
+  border-color: var(--color-coral);
+  background-color: var(--color-coral-bg);
+  margin-block-end: var(--space-4);
+}
+
 @starting-style {
   .status-banner {
     opacity: 0;

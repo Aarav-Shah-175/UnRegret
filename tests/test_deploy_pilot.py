@@ -300,3 +300,45 @@ def test_production_ui_omits_demo_and_flag_badges(client) -> None:
         check=False,
     )
     assert result.returncode == 0, f"stdout={result.stdout}\nstderr={result.stderr}"
+
+
+@pytest.mark.django_db
+def test_render_yaml_blueprint_and_health_db_probe_and_ssl_exempt(client, monkeypatch) -> None:
+    """Verify render.yaml fields, /health/ 503 on DB error, and SSL redirect exemption."""
+    render_yaml = (BASE_DIR / "render.yaml").read_text(encoding="utf-8")
+    for token in (
+        "type: web",
+        "runtime: python",
+        "plan: free",
+        "buildCommand: ./build.sh",
+        "--workers 1 --threads 4",
+        "healthCheckPath: /health/",
+        "unregret.onrender.com",
+    ):
+        assert token in render_yaml
+
+    with override_settings(SECURE_SSL_REDIRECT=True, SECURE_REDIRECT_EXEMPT=[r"^health/$"]):
+        ok_resp = client.get("/health/")
+        assert ok_resp.status_code == 200
+        assert ok_resp.json()["status"] == "ok"
+
+    def _broken_cursor():
+        raise RuntimeError("postgres unreachable postgresql://secret:pass@host/db")
+
+    monkeypatch.setattr("config.views.connection.cursor", _broken_cursor)
+    err_resp = client.get("/health/")
+    assert err_resp.status_code == 503
+    assert err_resp.json() == {"status": "error", "detail": "Database unavailable."}
+    assert "secret:pass" not in err_resp.content.decode("utf-8")
+
+    readme = (BASE_DIR / "README.md").read_text(encoding="utf-8")
+    for doc_section in (
+        "https://unregret.onrender.com",
+        "## Tech Stack",
+        "## Architecture Overview",
+        "## Environment Variables",
+        "SECRET_KEY",
+        "DATABASE_URL",
+        "DEMO_LOGIN_ENABLED",
+    ):
+        assert doc_section in readme

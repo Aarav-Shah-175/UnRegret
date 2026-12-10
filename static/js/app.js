@@ -536,9 +536,30 @@
       finishProgress();
     });
 
+    function clearHtmxErrorBanner() {
+      const existing = document.getElementById("htmx-error-banner");
+      if (existing) existing.remove();
+    }
+
+    function showHtmxErrorBanner(message) {
+      clearHtmxErrorBanner();
+      const wrap = document.querySelector("#main-content .page-wrap");
+      if (!wrap) return;
+      const banner = document.createElement("div");
+      banner.id = "htmx-error-banner";
+      banner.className = "status-banner status-banner-error";
+      banner.setAttribute("role", "alert");
+      banner.setAttribute("aria-live", "assertive");
+      banner.dataset.autoDismiss = "6000";
+      banner.textContent = message;
+      wrap.prepend(banner);
+      scheduleAutoDismissBanners(wrap);
+    }
+
     if (document.body) {
       document.body.addEventListener("htmx:beforeRequest", (event) => {
         activeRequests += 1;
+        clearHtmxErrorBanner();
         const cfg = event.detail?.requestConfig;
         const trigger =
           cfg?.triggeringEvent?.submitter || cfg?.elt || event.detail?.elt;
@@ -554,8 +575,21 @@
         if (activeRequests === 0) finishProgress();
       };
       document.body.addEventListener("htmx:afterRequest", endHtmx);
-      document.body.addEventListener("htmx:sendError", endHtmx);
-      document.body.addEventListener("htmx:responseError", endHtmx);
+      document.body.addEventListener("htmx:sendError", () => {
+        endHtmx();
+        showHtmxErrorBanner("Connection interrupted — check your internet connection and try again.");
+      });
+      document.body.addEventListener("htmx:responseError", (event) => {
+        endHtmx();
+        const status = event.detail?.xhr?.status || 0;
+        if (status === 429) {
+          showHtmxErrorBanner("Too many quick requests — wait a few seconds and try again.");
+        } else if (status === 403) {
+          showHtmxErrorBanner("Session or security check expired — refresh the page and retry.");
+        } else {
+          showHtmxErrorBanner("Could not save that update right now. Please refresh or try again.");
+        }
+      });
     }
 
     document.addEventListener("click", (event) => {

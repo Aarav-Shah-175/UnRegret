@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Could not read request — {{ app_name|default:"UnRegret" }}{% endblock %}
+
+{% block content %}
+  <section class="card card-coral empty-state" aria-labelledby="err-400-title">
+    <h1 id="err-400-title" tabindex="-1">We couldn't understand that request</h1>
+    <p>Something in that link or submission looked incomplete. Your saved ledger and settings remain untouched.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{% url 'home' %}">Back to Dashboard</a>
+      <a class="btn btn-secondary" href="{% url 'ledger:list' %}">Open Ledger</a>
+    </div>
+  </section>
+{% endblock %}
