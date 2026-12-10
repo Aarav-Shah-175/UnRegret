@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Terms of Service — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 id="page-title" tabindex="-1">Terms of Service</h1>
+      <p class="page-subtitle">
+        Simple ground rules for using {{ app_name }}. Effective {{ LEGAL_EFFECTIVE_DATE }}.
+      </p>
+    </div>
+    {% if request.user.is_authenticated %}
+      <a class="btn btn-secondary btn-sm" href="{% url 'home' %}">Back to Dashboard</a>
+    {% else %}
+      <a class="btn btn-secondary btn-sm" href="{% url 'home' %}">Back home</a>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <section class="card card-teal" aria-labelledby="terms-overview-heading">
+      <h2 id="terms-overview-heading">Who runs {{ app_name }} &amp; what it provides</h2>
+      <p>
+        {{ app_name }} is operated by <strong>{{ APP_OPERATOR_NAME }}</strong> as a personal subscription and commitment tracker.
+        You use it to record memberships, bills, goals, and usage check-ins to evaluate what feels worth keeping.
+      </p>
+      <ul>
+        <li><strong>Guidance only:</strong> {{ app_name }} computes usage ratios and renewal suggestions from your own entries. It does not provide financial, legal, tax, or professional advice.</li>
+        <li><strong>You control your providers:</strong> {{ app_name }} never links to bank accounts, moves money, or cancels subscriptions for you.</li>
+      </ul>
+    </section>
+
+    <div class="grid-2">
+      <section class="card" aria-labelledby="terms-eligibility-heading">
+        <h2 id="terms-eligibility-heading">Account &amp; eligibility</h2>
+        <ul>
+          <li><strong>Authentication:</strong> Production sign-in uses Google Sign-In (or the preview access code when explicitly enabled for demos). Keep your account credentials private.</li>
+          <li><strong>Adult feature gate:</strong> Optional read-only Gmail bill detection is available only to users who confirm they are 18 or older.</li>
+          <li><strong>Fair use:</strong> Please do not automate excessive traffic or attempt to probe other users' data.</li>
+        </ul>
+      </section>
+
+      <section class="card card-soft" aria-labelledby="terms-data-heading">
+        <h2 id="terms-data-heading">Your data &amp; availability</h2>
+        <ul>
+          <li><strong>Your ownership:</strong> You own the commitments, goals, and notes you enter, and can download a JSON copy or delete everything at any time.</li>
+          <li><strong>Best-effort availability:</strong> {{ app_name }} runs on free/pilot web infrastructure and may pause or restart briefly when idle. Keep personal backups via JSON/CSV export for important records.</li>
+          <li><strong>Updates:</strong> If these terms change materially, the effective date above will be updated.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="card card-green" aria-labelledby="terms-contact-heading">
+      <h2 id="terms-contact-heading">Questions or support</h2>
+      <p>
+        Questions about these terms or your account? Contact <strong>{{ APP_OPERATOR_NAME }}</strong> at
+        <a href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a> or read our
+        <a href="{% url 'accounts:privacy' %}">Privacy &amp; Data Policy</a>.
+      </p>
+    </section>
+  </div>
+{% endblock %}

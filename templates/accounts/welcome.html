@@ -7,7 +7,7 @@
     <div>
       <h1 id="page-title" tabindex="-1">Keep what you actually use. Let go of the rest.</h1>
       <p class="page-subtitle">
-        {{ app_name }} helps you compare what you promised yourself against what really happened — with gentle alerts before cancel deadlines close.
+        Compare what you promised yourself against what really happened — with timely alerts before cancel deadlines close.
       </p>
     </div>
     <a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in to start</a>
@@ -18,13 +18,13 @@
       <div class="meta-row">
         <div>
           <h2 id="welcome-auth-heading">Your private workspace</h2>
-          <p class="hint">No bank connections, no ads, and you can delete every record at any time.</p>
+          <p class="hint">No bank connections, no ads, and you can export or delete every record at any time.</p>
         </div>
         {% include "partials/illustration_onboarding.html" %}
       </div>
       <div class="btn-row">
-        <a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in</a>
         <a class="btn btn-secondary" href="{% url 'accounts:privacy' %}">Privacy &amp; data promise</a>
+        <a class="btn btn-ghost" href="{% url 'accounts:terms' %}">Terms of Service</a>
       </div>
     </section>
 

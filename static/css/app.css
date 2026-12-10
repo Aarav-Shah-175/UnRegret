@@ -308,7 +308,7 @@ a:not(.btn, .chip, .nav-link, .brand-link, .nav-brand, .skip-link):hover {
     padding: var(--space-3) var(--space-6);
   }
 
-  .brand-link-mobile {
+  .brand-link.brand-link-mobile {
     display: none;
   }
 

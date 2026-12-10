@@ -305,13 +305,25 @@ def delete_data_view(request: HttpRequest) -> HttpResponse:
 
 
 def privacy_view(request: HttpRequest) -> HttpResponse:
-    """Display plain-language privacy, consent, Limited Use, and AI disclosures."""
+    """Display plain-language privacy, consent, Limited Use, retention, and contact info."""
     return render(
         request,
         "accounts/privacy.html",
         {
             "app_name": settings.APP_NAME,
             "active_nav": "settings",
+        },
+    )
+
+
+def terms_view(request: HttpRequest) -> HttpResponse:
+    """Display plain-language Terms of Service."""
+    return render(
+        request,
+        "accounts/terms.html",
+        {
+            "app_name": settings.APP_NAME,
+            "active_nav": "terms",
         },
     )
 

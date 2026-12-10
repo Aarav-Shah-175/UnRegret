@@ -13,6 +13,7 @@ from accounts.views import (
     post_login_view,
     privacy_view,
     settings_view,
+    terms_view,
 )
 
 app_name = "accounts"
@@ -28,4 +29,5 @@ urlpatterns: list[URLPattern] = [
     path("settings/export.json", export_data_view, name="export_data"),
     path("settings/delete-data/", delete_data_view, name="delete_data"),
     path("privacy/", privacy_view, name="privacy"),
+    path("terms/", terms_view, name="terms"),
 ]

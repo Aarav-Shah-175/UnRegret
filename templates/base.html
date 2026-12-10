@@ -7,14 +7,21 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="{% block meta_description %}Track subscriptions, bills, and memberships against real usage so you keep what is worth it and skip the regret.{% endblock %}">
   <meta property="og:title" content="{% block og_title %}{{ app_name }} — Keep what you actually use{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}A calm, supportive regret and worthiness tracker comparing promised usage against real check-ins.{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}Track subscriptions, bills, and memberships against real usage — spot what is worth keeping before cancel deadlines close.{% endblock %}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{ app_name }}">
   <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  <meta property="og:image" content="{{ OG_IMAGE_URL }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ app_name }} — Keep what you use. Skip the regret.">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="htmx-config" content='{"allowEval":false}'>
   <script src="{% static 'js/theme.js' %}"></script>
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/apple-touch-icon.png' %}">
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block extra_head %}{% endblock %}
@@ -35,7 +42,7 @@
             {% if request.user.is_authenticated %}
               <span class="hint">Signed in as {{ request.user.email|default:request.user.username }}</span>
             {% else %}
-              <span class="hint">Calm subscription &amp; commitment companion</span>
+              <span class="hint">Private subscription &amp; commitment tracker</span>
             {% endif %}
           {% endblock %}
         </div>
@@ -127,9 +134,9 @@
             </a>
           </li>
           <li>
-            <a class="nav-link" href="{% url 'accounts:login' %}">
-              {% include "partials/icon.html" with name="arrow-right" size=20 %}
-              <span>Sign in</span>
+            <a class="nav-link" href="{% url 'accounts:terms' %}" {% if active_nav == "terms" %}aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="file-text" size=20 %}
+              <span>Terms</span>
             </a>
           </li>
         {% endif %}
@@ -152,8 +159,9 @@
     <footer class="site-footer">
       <div class="site-footer-inner">
         <span>Guidance only — {{ app_name }} does not provide financial, legal, or professional advice.</span>
-        <span>
+        <span class="btn-row" style="gap: 0.9rem;">
           <a href="{% url 'accounts:privacy' %}">Privacy &amp; Data</a>
+          <a href="{% url 'accounts:terms' %}">Terms</a>
         </span>
       </div>
     </footer>

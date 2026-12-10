@@ -24,17 +24,21 @@ def test_home_renders_without_ai_or_gmail(client: Client) -> None:
     body = response.content.decode("utf-8")
     assert "UnRegret" in body
     assert "favicon.svg" in body
+    assert "favicon-32.png" in body
     assert '<meta name="description"' in body
     assert 'property="og:title"' in body
     assert 'property="og:description"' in body
+    assert 'property="og:image"' in body
+    assert "og-preview.png" in body
+    assert body.count("accounts/login/") == 2
     assert "does not provide financial, legal, or" in body
 
 
 def test_favicon_does_not_404(client: Client) -> None:
-    """Legacy /favicon.ico serves bundled SVG favicon or 204 cleanly."""
+    """Legacy /favicon.ico serves bundled PNG/SVG favicon cleanly."""
     response = client.get("/favicon.ico")
     assert response.status_code == 200
-    assert response["Content-Type"].startswith("image/svg+xml")
+    assert response["Content-Type"].startswith(("image/png", "image/svg+xml"))
 
 
 @pytest.mark.django_db

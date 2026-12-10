@@ -6,12 +6,14 @@
   <div class="page-head">
     <div>
       <h1 id="page-title" tabindex="-1">Privacy &amp; your data</h1>
-      <p class="page-subtitle">Plain-language commitments on what {{ app_name }} saves, what it never touches, and your controls.</p>
+      <p class="page-subtitle">
+        Plain-language commitments on what {{ app_name }} saves, how long we keep it, and your controls. Effective {{ LEGAL_EFFECTIVE_DATE }}.
+      </p>
     </div>
     {% if request.user.is_authenticated %}
       <a class="btn btn-secondary btn-sm" href="{% url 'accounts:settings' %}">Back to Settings</a>
     {% else %}
-      <a class="btn btn-secondary btn-sm" href="{% url 'accounts:login' %}">Back to Sign in</a>
+      <a class="btn btn-secondary btn-sm" href="{% url 'home' %}">Back home</a>
     {% endif %}
   </div>
 
@@ -21,7 +23,7 @@
       <ul>
         <li><strong>Profile &amp; preferences:</strong> your chosen role, currency, monthly target budget, check-in cadence, quiet hours, and 18+ confirmation flag.</li>
         <li><strong>Ledger records:</strong> only commitments you add manually, paste and confirm, or choose to import — plus your monthly usage goals, check-in logs, ratings, and verdicts.</li>
-        <li><strong>Editable memory:</strong> brief context notes shown in <a href="{% if request.user.is_authenticated %}{% url 'ai:memory' %}{% else %}{% url 'accounts:login' %}{% endif %}">What I remember</a> that you can edit or delete anytime.</li>
+        <li><strong>Editable memory:</strong> brief context notes shown in <a href="{% url 'ai:memory' %}">What I remember</a> that you can inspect, edit, or delete anytime.</li>
       </ul>
     </section>
 
@@ -32,27 +34,37 @@
           Gmail connection is strictly opt-in for adults 18+ after sign-in, and the full app works cleanly without connecting Gmail.
         </p>
         <ul>
-          <li><strong>Read-only permission:</strong> requests only <code>https://www.googleapis.com/auth/gmail.readonly</code> to search bills, invoices, receipts, and renewals.</li>
+          <li><strong>Read-only permission:</strong> asks only for read-only billing search (<code>https://www.googleapis.com/auth/gmail.readonly</code>) to spot bills, invoices, receipts, and renewals.</li>
           <li><strong>Never modifies email:</strong> never sends, replies, labels, deletes, or edits any message.</li>
-          <li><strong>No raw bodies saved:</strong> email text is processed in memory and discarded immediately — storing only sender domain, message ID, extracted fields, and a redacted &le;200-character snippet.</li>
-          <li><strong>Encrypted credentials:</strong> refresh tokens are Fernet-encrypted at rest and never included in exports.</li>
+          <li><strong>No raw bodies saved:</strong> email text is scanned briefly in memory and thrown away immediately — keeping only sender domain, message ID, extracted fields, and a scrubbed &le;200-character snippet.</li>
+          <li><strong>Encrypted sign-in &amp; Gmail tokens:</strong> your Google login and Gmail credentials are stored encrypted at rest (Fernet symmetric encryption) and never included in exports.</li>
           <li><strong>Google Limited Use:</strong> Gmail data powers your personal tracker only — never for advertising, never for AI model training, and humans do not read your email.</li>
         </ul>
       </section>
 
       <section class="card card-soft" aria-labelledby="privacy-ai-heading">
-        <h2 id="privacy-ai-heading">Optional Groq AI &amp; PII redaction</h2>
+        <h2 id="privacy-ai-heading">Optional AI helper &amp; privacy stripping</h2>
         <p>
-          {{ app_name }} computes every dollar/rupee figure, ratio, and score in deterministic Python code — never from an AI model.
+          Every dollar or rupee amount, usage ratio, and worth score is calculated directly by strict app rules — never guessed by AI (powered by deterministic Python code, with optional Groq note phrasing only when AI assist is enabled).
         </p>
         <ul>
-          <li><strong>Automatic PII stripping:</strong> email addresses, phone numbers, UPI handles, card/account numbers, and street addresses are scrubbed before any external AI call.</li>
-          <li><strong>Untrusted text defense:</strong> pasted receipts and email snippets are wrapped as untrusted data with zero tools and strict schema checks.</li>
-          <li><strong>Works offline:</strong> even without AI assistance, {{ app_name }} falls back to deterministic rules and templates everywhere.</li>
+          <li><strong>Personal details removed first:</strong> email addresses, phone numbers, UPI handles, card or account numbers, and street addresses are scrubbed automatically before any external AI request.</li>
+          <li><strong>Untrusted text defense:</strong> pasted receipts and email snippets are isolated inside strict data delimiters with zero tools or outside web access.</li>
+          <li><strong>Works offline too:</strong> when AI assist is off, everything falls back cleanly to built-in rules and templates.</li>
           <li><strong>Guidance only:</strong> {{ app_name }} does not give financial, tax, or legal advice.</li>
         </ul>
       </section>
     </div>
+
+    <section class="card" aria-labelledby="privacy-operator-heading">
+      <h2 id="privacy-operator-heading">Who runs {{ app_name }}, retention &amp; contact</h2>
+      <ul>
+        <li><strong>Operator:</strong> {{ app_name }} is operated by <strong>{{ APP_OPERATOR_NAME }}</strong>.</li>
+        <li><strong>How long data is kept:</strong> commitments, usage logs, reviews, and memory notes stay only while your account remains active. Raw pasted text and email bodies are never saved. Disconnecting Gmail deletes the stored refresh token immediately, and deleting your account permanently removes all records right away.</li>
+        <li><strong>Effective date:</strong> {{ LEGAL_EFFECTIVE_DATE }} (read our <a href="{% url 'accounts:terms' %}">Terms of Service</a>).</li>
+        <li><strong>Contact email:</strong> for privacy questions, Google OAuth verification inquiries, or deletion assistance, email <a href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>.</li>
+      </ul>
+    </section>
 
     <section class="card card-green" aria-labelledby="privacy-controls-heading">
       <h2 id="privacy-controls-heading">Your data controls</h2>
@@ -64,9 +76,15 @@
           <a class="btn btn-secondary" href="{% url 'ai:memory' %}">What I remember</a>
           <a class="btn btn-danger" href="{% url 'accounts:delete_data' %}">Delete my data</a>
         {% else %}
-          <a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in to manage your data</a>
+          <a class="btn btn-secondary" href="{% url 'accounts:terms' %}">Read Terms of Service</a>
+          <a class="btn btn-ghost" href="mailto:{{ SUPPORT_EMAIL }}">Email support</a>
         {% endif %}
       </div>
+      {% if not request.user.is_authenticated %}
+        <p class="hint" style="margin-block-start: 0.75rem; margin-block-end: 0;">
+          Use <strong>Sign in</strong> in the top bar anytime to download your JSON archive or permanently erase your account.
+        </p>
+      {% endif %}
     </section>
   </div>
 {% endblock %}

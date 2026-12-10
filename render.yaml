@@ -13,6 +13,12 @@ services:
         value: config.settings.prod
       - key: APP_NAME
         value: UnRegret
+      - key: APP_OPERATOR_NAME
+        value: Aarav Shah
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: LEGAL_EFFECTIVE_DATE
+        value: December 10, 2026
       - key: SECRET_KEY
         generateValue: true
       - key: ALLOWED_HOSTS

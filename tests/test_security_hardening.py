@@ -232,10 +232,18 @@ def test_cross_user_isolation_across_every_resource_and_export() -> None:
 
 @pytest.mark.django_db
 def test_privacy_error_templates_and_repo_secret_hygiene(client: Client) -> None:
-    """Privacy page, friendly 404 page, and git-tracked secret hygiene pass."""
+    """Privacy, terms, 404 page, and git-tracked secret hygiene pass."""
     priv_html = client.get("/privacy/").content.decode("utf-8")
     assert "Google Limited Use" in priv_html
     assert "gmail.readonly" in priv_html
+    assert 'href="/memory/"' in priv_html
+    assert "Effective" in priv_html
+    assert "How long data is kept" in priv_html
+    assert "mailto:" in priv_html
+
+    terms_resp = client.get("/terms/")
+    assert terms_resp.status_code == 200
+    assert "Terms of Service" in terms_resp.content.decode("utf-8")
 
     missing = client.get("/this-route-does-not-exist-404/")
     assert missing.status_code == 404

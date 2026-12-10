@@ -20,6 +20,9 @@ if env_file.exists():
     environ.Env.read_env(env_file)
 
 APP_NAME: str = env.str("APP_NAME", default="UnRegret")
+APP_OPERATOR_NAME: str = env.str("APP_OPERATOR_NAME", default="Aarav Shah")
+SUPPORT_EMAIL: str = env.str("SUPPORT_EMAIL", default="support@unregret.app")
+LEGAL_EFFECTIVE_DATE: str = env.str("LEGAL_EFFECTIVE_DATE", default="December 10, 2026")
 AI_ENABLED: bool = env.bool("AI_ENABLED", default=False)
 GMAIL_ENABLED: bool = env.bool("GMAIL_ENABLED", default=False)
 

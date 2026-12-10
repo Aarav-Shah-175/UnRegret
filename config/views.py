@@ -308,7 +308,14 @@ def health_view(request: HttpRequest) -> JsonResponse:
 
 
 def favicon_view(request: HttpRequest) -> HttpResponse:
-    """Serve the bundled SVG favicon cleanly for legacy /favicon.ico requests."""
+    """Serve the bundled PNG or SVG favicon cleanly for /favicon.ico requests."""
+    png_path = settings.BASE_DIR / "static" / "img" / "favicon-32.png"
+    if png_path.is_file():
+        return HttpResponse(
+            png_path.read_bytes(),
+            content_type="image/png",
+            status=200,
+        )
     svg_path = settings.BASE_DIR / "static" / "img" / "favicon.svg"
     if svg_path.is_file():
         return HttpResponse(
