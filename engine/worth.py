@@ -124,6 +124,32 @@ def _quantize_money(val: Decimal) -> Decimal:
     return val.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
 
 
+def _to_decimal(value: Decimal | int | float) -> Decimal:
+    return value if isinstance(value, Decimal) else Decimal(str(value))
+
+
+def _exceeds_monthly_budget(
+    monthly_cost: Decimal | None,
+    monthly_budget: Decimal | None,
+) -> bool:
+    return (
+        monthly_budget is not None
+        and monthly_budget > Decimal("0")
+        and monthly_cost is not None
+        and monthly_cost > monthly_budget
+    )
+
+
+def _is_actively_used(
+    utilization: float | None,
+    threshold: float,
+    actual_uses: int,
+) -> bool:
+    return (utilization is not None and utilization >= threshold and actual_uses > 0) or (
+        utilization is None and actual_uses >= 3
+    )
+
+
 def compute_cost_per_use_score(
     cost_per_use: Decimal | int | float,
     *,
@@ -132,7 +158,7 @@ def compute_cost_per_use_score(
     custom_baselines: Mapping[str, Decimal] | None = None,
 ) -> CostScoreResult:
     """Score cost-per-use on [0, 1] using category history or a labeled generic baseline."""
-    cpu = cost_per_use if isinstance(cost_per_use, Decimal) else Decimal(str(cost_per_use))
+    cpu = _to_decimal(cost_per_use)
     if cpu < Decimal("0"):
         raise ValueError("cost_per_use cannot be negative")
 
@@ -223,15 +249,8 @@ def compute_worth_score(
         verdict_label = "Okay"
         verdict_tone = "okay"
 
-    over_budget = (
-        monthly_budget is not None
-        and monthly_budget > Decimal("0")
-        and monthly_cost is not None
-        and monthly_cost > monthly_budget
-    )
-    actively_used = (utilization is not None and utilization >= threshold and actual_uses > 0) or (
-        utilization is None and actual_uses >= 3
-    )
+    over_budget = _exceeds_monthly_budget(monthly_cost, monthly_budget)
+    actively_used = _is_actively_used(utilization, threshold, actual_uses)
     budget_note = ""
     if over_budget:
         if actively_used:
@@ -294,12 +313,8 @@ def recommend_renewal_action(
     clean_cost = max(Decimal("0.00"), _quantize_money(monthly_cost))
     pace_prefix = f"On {cycle_day_label}, pace" if cycle_day_label else "Usage"
 
-    over_budget = (
-        monthly_budget is not None and monthly_budget > Decimal("0") and clean_cost > monthly_budget
-    )
-    actively_used = (utilization is not None and utilization >= threshold and actual_uses > 0) or (
-        utilization is None and actual_uses >= 3
-    )
+    over_budget = _exceeds_monthly_budget(clean_cost, monthly_budget)
+    actively_used = _is_actively_used(utilization, threshold, actual_uses)
     item_cost_txt = cost_label or str(clean_cost)
     budget_txt = budget_label or (str(_quantize_money(monthly_budget)) if monthly_budget else "")
 
@@ -441,11 +456,7 @@ def compute_budget_allocation(
     discretionary_budget: Decimal | int | float,
 ) -> AllocationResult:
     """Compute category-neutral budget split ``(p * (0.5 + w)) / sum`` capped at real cost."""
-    budget_dec = (
-        discretionary_budget
-        if isinstance(discretionary_budget, Decimal)
-        else Decimal(str(discretionary_budget))
-    )
+    budget_dec = _to_decimal(discretionary_budget)
     budget = max(Decimal("0.00"), _quantize_money(budget_dec))
 
     if not items:

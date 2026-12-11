@@ -49,6 +49,17 @@
     chart.update("none");
   }
 
+  function buildBarScales(palette, commonFont) {
+    return {
+      x: { ticks: { color: palette.ink, font: commonFont }, grid: { display: false } },
+      y: {
+        beginAtZero: true,
+        ticks: { color: palette.ink, font: commonFont },
+        grid: { color: palette.border },
+      },
+    };
+  }
+
   function initReportCharts() {
     const dataNode = document.getElementById("report-chart-data");
     if (!dataNode || typeof window.Chart === "undefined") return;
@@ -92,14 +103,7 @@
               labels: { color: palette.ink, font: commonFont },
             },
           },
-          scales: {
-            x: { ticks: { color: palette.ink, font: commonFont }, grid: { display: false } },
-            y: {
-              beginAtZero: true,
-              ticks: { color: palette.ink, font: commonFont },
-              grid: { color: palette.border },
-            },
-          },
+          scales: buildBarScales(palette, commonFont),
         },
       });
       activeCharts.push({ chart: usageChart, kind: "usage" });
@@ -127,14 +131,7 @@
           plugins: {
             legend: { display: false },
           },
-          scales: {
-            x: { ticks: { color: palette.ink, font: commonFont }, grid: { display: false } },
-            y: {
-              beginAtZero: true,
-              ticks: { color: palette.ink, font: commonFont },
-              grid: { color: palette.border },
-            },
-          },
+          scales: buildBarScales(palette, commonFont),
         },
       });
       activeCharts.push({ chart: budgetChart, kind: "budget" });

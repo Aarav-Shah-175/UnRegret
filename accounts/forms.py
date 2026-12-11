@@ -48,7 +48,23 @@ class OnboardingStep3Form(forms.Form):
     )
 
 
-class OnboardingStep4Form(forms.Form):
+class _CustomCadenceMixin(forms.Form):
+    """Shared validation requiring custom_check_in_days when Custom frequency is chosen."""
+
+    def clean(self) -> dict[str, object]:
+        """Require custom_check_in_days when Custom rhythm is selected."""
+        cleaned = super().clean() or {}
+        if cleaned.get("check_in_frequency") == UserProfile.Frequency.CUSTOM and not cleaned.get(
+            "custom_check_in_days"
+        ):
+            self.add_error(
+                "custom_check_in_days",
+                "Enter how many days between check-ins (1 to 30).",
+            )
+        return cleaned
+
+
+class OnboardingStep4Form(_CustomCadenceMixin):
     """Step 4: check-in frequency, quiet hours, and 18+ confirmation."""
 
     check_in_frequency = forms.ChoiceField(
@@ -74,20 +90,8 @@ class OnboardingStep4Form(forms.Form):
         label="I confirm I am 18 or older",
     )
 
-    def clean(self) -> dict[str, object]:
-        """Require custom_check_in_days when Custom rhythm is selected."""
-        cleaned = super().clean() or {}
-        if cleaned.get("check_in_frequency") == UserProfile.Frequency.CUSTOM and not cleaned.get(
-            "custom_check_in_days"
-        ):
-            self.add_error(
-                "custom_check_in_days",
-                "Enter how many days between check-ins (1 to 30).",
-            )
-        return cleaned
 
-
-class UserSettingsForm(forms.Form):
+class UserSettingsForm(_CustomCadenceMixin):
     """Settings form for updating UserProfile fields."""
 
     role = forms.ChoiceField(choices=UserProfile.Role.choices, label="Role")
@@ -150,18 +154,6 @@ class UserSettingsForm(forms.Form):
         required=False,
         label="I confirm I am 18 or older (required for optional Gmail connection)",
     )
-
-    def clean(self) -> dict[str, object]:
-        """Require custom_check_in_days when Custom frequency is selected."""
-        cleaned = super().clean() or {}
-        if cleaned.get("check_in_frequency") == UserProfile.Frequency.CUSTOM and not cleaned.get(
-            "custom_check_in_days"
-        ):
-            self.add_error(
-                "custom_check_in_days",
-                "Enter how many days between check-ins (1 to 30).",
-            )
-        return cleaned
 
 
 class DevLoginForm(forms.Form):

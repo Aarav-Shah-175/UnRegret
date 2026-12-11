@@ -23,13 +23,7 @@ def _extract_decimal_tokens(text: str) -> list[Decimal]:
 def _collect_allowed_numbers(value: object, target: set[Decimal]) -> None:
     if value is None or isinstance(value, bool):
         return
-    if isinstance(value, (int, Decimal)):
-        try:
-            target.add(Decimal(str(value)).normalize())
-        except InvalidOperation:
-            return
-        return
-    if isinstance(value, float):
+    if isinstance(value, (int, float, Decimal)):
         try:
             target.add(Decimal(str(value)).normalize())
         except InvalidOperation:

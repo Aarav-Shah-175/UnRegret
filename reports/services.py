@@ -15,7 +15,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from accounts.models import PreferenceWeight, UserProfile
+from accounts.models import UserProfile
 from accounts.services import format_money, get_or_create_profile
 from ai.gateway import phrase_note
 from ai.memory import assemble_user_context
@@ -270,10 +270,6 @@ def build_monthly_report(
         period_mode=active_period_mode,
     )
     baseline_by_id = {s.commitment.pk: s for s in baseline_summaries}
-    pref_weights = {
-        w.commitment_id: w.weight
-        for w in PreferenceWeight.objects.filter(user=user, commitment__isnull=False)
-    }
 
     total_active_spend = sum(
         (
@@ -418,7 +414,7 @@ def build_monthly_report(
             if saved is not None and saved.user_rating is not None
             else (base_summary.user_rating if base_summary else None)
         )
-        pref_w = pref_weights.get(item.pk, base_summary.preference_weight if base_summary else 3)
+        pref_w = base_summary.preference_weight if base_summary else 3
         peer_costs = [
             (s.paced_cost_per_use if has_pace else s.cost_per_use)
             for s in baseline_summaries

@@ -433,6 +433,39 @@ def _format_cancel_deadline_label(cancel_deadline: date | None, today: date) -> 
     return f"{days_left} days left to cancel"
 
 
+def _resolve_cycle_dims(
+    item: Commitment,
+    *,
+    ref_day: date,
+    period_mode: str,
+) -> tuple[int | None, int | None, str | None]:
+    """Resolve elapsed cycle day, length, and optional period label for ``item``."""
+    created_d = timezone.localtime(item.created_at).date() if item.created_at else None
+    if period_mode == UserProfile.PeriodMode.BILLING_CYCLE:
+        win = compute_cycle_window(
+            item.billing_cycle,
+            ref_day,
+            cycle_start=item.cycle_start,
+            next_due=item.next_due,
+            created_date=created_d,
+        )
+        if win is None:
+            return None, None, None
+        label = f"{win.start_date.strftime('%b %d')} – {win.end_date.strftime('%b %d, %Y')}"
+        return win.cycle_day, win.cycle_length, label
+
+    progress = compute_cycle_progress(
+        item.billing_cycle,
+        ref_day,
+        cycle_start=item.cycle_start,
+        next_due=item.next_due,
+        created_date=created_d,
+    )
+    if progress is None:
+        return None, None, None
+    return progress.cycle_day, progress.cycle_length, None
+
+
 def summarize_commitments(
     commitments: Iterable[Commitment],
     *,
@@ -449,7 +482,6 @@ def summarize_commitments(
     ref_day = today or timezone.localdate()
     active_period_mode = period_mode or profile.period_tracking_mode
     role_config = get_role_config(profile.role)
-    uses_map = get_actual_uses_by_commitment(items, today=ref_day, period_mode=active_period_mode)
 
     item_ids = [c.pk for c in items]
     pref_rows = PreferenceWeight.objects.filter(user=profile.user)
@@ -470,10 +502,14 @@ def summarize_commitments(
         if review.commitment_id not in ratings_map and review.user_rating is not None:
             ratings_map[review.commitment_id] = review.user_rating
 
-    # Build user's own per-category historical cost per use (excluding items with 0 logged uses)
+    # Build peer cost-per-use baselines while running only one batched UsageEvent aggregation.
     all_user_items = list(Commitment.objects.filter(user=profile.user, confirmed=True))
-    all_uses_map = get_actual_uses_by_commitment(
-        all_user_items, today=ref_day, period_mode=active_period_mode
+    all_by_id = {c.pk: c for c in all_user_items}
+    missing_items = [c for c in items if c.pk not in all_by_id]
+    uses_map = get_actual_uses_by_commitment(
+        [*all_user_items, *missing_items] if missing_items else all_user_items,
+        today=ref_day,
+        period_mode=active_period_mode,
     )
     total_active_spend = sum(
         (
@@ -485,42 +521,23 @@ def summarize_commitments(
     )
     category_cost_samples: dict[str, list[tuple[int, Decimal]]] = {}
     for uc in all_user_items:
-        u_actual = all_uses_map.get(uc.pk, 0)
+        u_actual = uses_map.get(uc.pk, 0)
         if u_actual > 0:
             cat_key = uc.category.strip().lower()
             sample_cpu = compute_cost_per_use(uc.amount, u_actual)
             if pace_by_cycle:
-                uc_created = timezone.localtime(uc.created_at).date() if uc.created_at else None
-                if active_period_mode == UserProfile.PeriodMode.BILLING_CYCLE:
-                    uc_win = compute_cycle_window(
-                        uc.billing_cycle,
-                        ref_day,
-                        cycle_start=uc.cycle_start,
-                        next_due=uc.next_due,
-                        created_date=uc_created,
+                uc_day, uc_len, _ = _resolve_cycle_dims(
+                    uc,
+                    ref_day=ref_day,
+                    period_mode=active_period_mode,
+                )
+                if uc_day is not None and uc_len is not None:
+                    sample_cpu = compute_paced_cost_per_use(
+                        uc.amount,
+                        u_actual,
+                        cycle_day=uc_day,
+                        cycle_length=uc_len,
                     )
-                    if uc_win is not None:
-                        sample_cpu = compute_paced_cost_per_use(
-                            uc.amount,
-                            u_actual,
-                            cycle_day=uc_win.cycle_day,
-                            cycle_length=uc_win.cycle_length,
-                        )
-                else:
-                    uc_progress = compute_cycle_progress(
-                        uc.billing_cycle,
-                        ref_day,
-                        cycle_start=uc.cycle_start,
-                        next_due=uc.next_due,
-                        created_date=uc_created,
-                    )
-                    if uc_progress is not None:
-                        sample_cpu = compute_paced_cost_per_use(
-                            uc.amount,
-                            u_actual,
-                            cycle_day=uc_progress.cycle_day,
-                            cycle_length=uc_progress.cycle_length,
-                        )
             category_cost_samples.setdefault(cat_key, []).append((uc.pk, sample_cpu))
     for past_rev in MonthlyReview.objects.filter(
         user=profile.user, actual_use__gt=0
@@ -541,83 +558,39 @@ def summarize_commitments(
         actual = uses_map.get(item.pk, 0)
         cost_per_use = compute_cost_per_use(item.amount, actual)
         monthly_eq = normalize_monthly_cost(item.amount, item.billing_cycle)
-        created_d = timezone.localtime(item.created_at).date() if item.created_at else None
 
-        tracking_window_label: str | None = None
-        if active_period_mode == UserProfile.PeriodMode.BILLING_CYCLE:
-            promised = scale_promised_for_cycle(raw_promised, item.billing_cycle)
-            cycle_win = (
-                compute_cycle_window(
-                    item.billing_cycle,
-                    ref_day,
-                    cycle_start=item.cycle_start,
-                    next_due=item.next_due,
-                    created_date=created_d,
-                )
-                if pace_by_cycle
-                else None
+        promised = (
+            scale_promised_for_cycle(raw_promised, item.billing_cycle)
+            if active_period_mode == UserProfile.PeriodMode.BILLING_CYCLE
+            else raw_promised
+        )
+        if pace_by_cycle:
+            cycle_day, cycle_length, tracking_window_label = _resolve_cycle_dims(
+                item,
+                ref_day=ref_day,
+                period_mode=active_period_mode,
             )
-            if cycle_win is not None:
-                cycle_day: int | None = cycle_win.cycle_day
-                cycle_length: int | None = cycle_win.cycle_length
-                cycle_label: str | None = f"Day {cycle_day} of {cycle_length}"
-                tracking_window_label = (
-                    f"{cycle_win.start_date.strftime('%b %d')} – "
-                    f"{cycle_win.end_date.strftime('%b %d, %Y')}"
-                )
-                paced_utilization = compute_paced_utilization(
-                    actual,
-                    promised,
-                    cycle_day=cycle_day,
-                    cycle_length=cycle_length,
-                )
-                paced_cpu = compute_paced_cost_per_use(
-                    item.amount,
-                    actual,
-                    cycle_day=cycle_day,
-                    cycle_length=cycle_length,
-                )
-            else:
-                cycle_day = None
-                cycle_length = None
-                cycle_label = None
-                paced_utilization = compute_utilization(actual, promised)
-                paced_cpu = cost_per_use
         else:
-            promised = raw_promised
-            cycle_progress = (
-                compute_cycle_progress(
-                    item.billing_cycle,
-                    ref_day,
-                    cycle_start=item.cycle_start,
-                    next_due=item.next_due,
-                    created_date=created_d,
-                )
-                if pace_by_cycle
-                else None
+            cycle_day, cycle_length, tracking_window_label = None, None, None
+
+        if cycle_day is not None and cycle_length is not None:
+            cycle_label: str | None = f"Day {cycle_day} of {cycle_length}"
+            paced_utilization = compute_paced_utilization(
+                actual,
+                promised,
+                cycle_day=cycle_day,
+                cycle_length=cycle_length,
             )
-            if cycle_progress is not None:
-                paced_utilization = compute_paced_utilization(
-                    actual,
-                    promised,
-                    cycle_day=cycle_progress.cycle_day,
-                    cycle_length=cycle_progress.cycle_length,
-                )
-                paced_cpu = compute_paced_cost_per_use(
-                    item.amount,
-                    actual,
-                    cycle_day=cycle_progress.cycle_day,
-                    cycle_length=cycle_progress.cycle_length,
-                )
-                cycle_day = cycle_progress.cycle_day
-                cycle_length = cycle_progress.cycle_length
-                cycle_label = f"Day {cycle_day} of {cycle_length}"
-            else:
-                paced_utilization = compute_utilization(actual, promised)
-                paced_cpu = cost_per_use
-                cycle_day = None
-                cycle_length = None
-                cycle_label = None
+            paced_cpu = compute_paced_cost_per_use(
+                item.amount,
+                actual,
+                cycle_day=cycle_day,
+                cycle_length=cycle_length,
+            )
+        else:
+            cycle_label = None
+            paced_utilization = compute_utilization(actual, promised)
+            paced_cpu = cost_per_use
 
         utilization = compute_utilization(actual, promised)
         util_pct = round(utilization * 100) if utilization is not None else None

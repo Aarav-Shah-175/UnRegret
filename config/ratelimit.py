@@ -92,6 +92,13 @@ def allow_rate_limited_request(
     return True, 0
 
 
+def _actor_key(request: HttpRequest) -> str:
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated:
+        return f"user:{user.pk}"
+    return f"ip:{client_ip_key(request)}"
+
+
 class RateLimitMiddleware(MiddlewareMixin):
     """Enforce calm per-minute POST throttling across auth, AI, and form endpoints."""
 
@@ -102,64 +109,47 @@ class RateLimitMiddleware(MiddlewareMixin):
 
         path = request.path
         if path in _AUTH_POST_PATHS:
-            limit = int(getattr(settings, "AUTH_RATE_LIMIT_RPM", 20))
-            allowed, retry_after = allow_rate_limited_request(
-                "auth",
-                f"ip:{client_ip_key(request)}",
-                limit=limit,
+            return self._enforce(
+                request,
+                bucket="auth",
+                identifier=f"ip:{client_ip_key(request)}",
+                limit=int(getattr(settings, "AUTH_RATE_LIMIT_RPM", 20)),
+                scope="sign-in and account security",
             )
-            if not allowed:
-                return _rate_limit_response(
-                    request,
-                    scope="sign-in and account security",
-                    retry_after=retry_after,
-                )
-            return None
 
         if path in _AI_EXACT_POST_PATHS or _AI_NOTE_REPLY_RE.match(path):
-            user = getattr(request, "user", None)
-            actor = (
-                f"user:{user.pk}"
-                if user is not None and user.is_authenticated
-                else f"ip:{client_ip_key(request)}"
+            return self._enforce(
+                request,
+                bucket="ai_http",
+                identifier=_actor_key(request),
+                limit=int(getattr(settings, "AI_HTTP_RPM_LIMIT", 15)),
+                scope="AI receipt extraction and notes",
             )
-            limit = int(getattr(settings, "AI_HTTP_RPM_LIMIT", 15))
-            allowed, retry_after = allow_rate_limited_request(
-                "ai_http",
-                actor,
-                limit=limit,
-            )
-            if not allowed:
-                return _rate_limit_response(
-                    request,
-                    scope="AI receipt extraction and notes",
-                    retry_after=retry_after,
-                )
-            return None
 
         if path in _FORM_EXEMPT_PATHS:
             return None
 
-        user = getattr(request, "user", None)
-        actor = (
-            f"user:{user.pk}"
-            if user is not None and user.is_authenticated
-            else f"ip:{client_ip_key(request)}"
+        return self._enforce(
+            request,
+            bucket="form",
+            identifier=_actor_key(request),
+            limit=int(getattr(settings, "FORM_RATE_LIMIT_RPM", 60)),
+            scope="form submissions",
         )
-        form_limit = int(getattr(settings, "FORM_RATE_LIMIT_RPM", 60))
-        allowed, retry_after = allow_rate_limited_request(
-            "form",
-            actor,
-            limit=form_limit,
-        )
-        if not allowed:
-            return _rate_limit_response(
-                request,
-                scope="form submissions",
-                retry_after=retry_after,
-            )
 
-        return None
+    @staticmethod
+    def _enforce(
+        request: HttpRequest,
+        *,
+        bucket: str,
+        identifier: str,
+        limit: int,
+        scope: str,
+    ) -> HttpResponse | None:
+        allowed, retry_after = allow_rate_limited_request(bucket, identifier, limit=limit)
+        if allowed:
+            return None
+        return _rate_limit_response(request, scope=scope, retry_after=retry_after)
 
 
 def _rate_limit_response(

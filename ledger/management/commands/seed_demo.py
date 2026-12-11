@@ -6,7 +6,6 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
@@ -18,8 +17,6 @@ from ai.models import MemoryNote
 from ledger.models import Commitment, PromisePlan, UsageEvent
 from notifications.services import run_scheduled_jobs
 from reports.models import MonthlyReview
-
-User = get_user_model()
 
 
 class Command(BaseCommand):

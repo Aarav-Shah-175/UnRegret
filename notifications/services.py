@@ -260,21 +260,23 @@ def _schedule_gmail_sync_for_user(
     iso_year, iso_week, _ = timezone.localtime(ref_now).date().isocalendar()
     reconnect_key = f"gmail_reconnect:{user.pk}:{iso_year}-W{iso_week:02d}"
 
-    if conn.status == GmailConnection.Status.EXPIRED:
+    def _queue_reconnect(body_text: str) -> None:
         _create_idempotent_notification(
             user,
             kind=Notification.Kind.GMAIL_RECONNECT,
             due_at=ref_now,
             payload={
                 "title": "Reconnect read-only Gmail when ready",
-                "body": (
-                    "Your Gmail permission expired. Manual entry still works cleanly, "
-                    "or reconnect anytime."
-                ),
+                "body": body_text,
                 "action_label": "Reconnect Gmail",
                 "action_url": reverse("gmail_sync:connect"),
             },
             idempotency_key=reconnect_key,
+        )
+
+    if conn.status == GmailConnection.Status.EXPIRED:
+        _queue_reconnect(
+            "Your Gmail permission expired. Manual entry still works cleanly, or reconnect anytime."
         )
         return 0, 0
 
@@ -287,18 +289,7 @@ def _schedule_gmail_sync_for_user(
 
     outcome = sync_user_gmail(user)
     if outcome.token_expired:
-        _create_idempotent_notification(
-            user,
-            kind=Notification.Kind.GMAIL_RECONNECT,
-            due_at=ref_now,
-            payload={
-                "title": "Reconnect read-only Gmail when ready",
-                "body": outcome.status_message,
-                "action_label": "Reconnect Gmail",
-                "action_url": reverse("gmail_sync:connect"),
-            },
-            idempotency_key=reconnect_key,
-        )
+        _queue_reconnect(outcome.status_message)
     return 1, outcome.queued_count
 
 

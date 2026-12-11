@@ -131,10 +131,6 @@ def evaluate_checkin_etiquette(
     non_repeat = [cid for cid in eligible if cid != last_asked_cid]
     chosen = non_repeat[0] if non_repeat else eligible[0]
 
-    # Even with a single commitment, avoid repeating back-to-back on the exact same day.
-    if chosen == last_asked_cid and len(candidate_ids) > 1 and not non_repeat:
-        chosen = eligible[0]
-
     return EtiquetteDecision(
         candidate_id=chosen,
         paused_reason=None,

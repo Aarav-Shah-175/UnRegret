@@ -145,6 +145,13 @@ def _get_groq_client(explicit_client: Any | None = None) -> Any | None:
     return Groq(api_key=api_key, timeout=15.0, max_retries=0)
 
 
+def _resolve_active_groq(model_setting: str, explicit_client: Any | None) -> tuple[str, Any | None]:
+    model_id = str(getattr(settings, model_setting, "") or "").strip()
+    if not getattr(settings, "AI_ENABLED", False) or not model_id:
+        return model_id, None
+    return model_id, _get_groq_client(explicit_client)
+
+
 def _strip_json_fences(raw_text: str) -> str:
     return _FENCE_RE.sub("", raw_text.strip()).strip()
 
@@ -160,7 +167,6 @@ def _invoke_structured_completion(
     temperature: float,
     max_tokens: int,
     estimated_tokens: int,
-    user_id: int | None,
 ) -> tuple[BaseModel | None, str]:
     """Call Groq with JSON-schema or JSON mode, validate with Pydantic, retry once."""
     call_id = uuid.uuid4().hex[:12]
@@ -256,15 +262,7 @@ def extract_bill(
             source="rules",
         )
 
-    model_id = str(getattr(settings, "GROQ_MODEL_FAST", "") or "").strip()
-    if not getattr(settings, "AI_ENABLED", False) or not model_id:
-        return BillExtractionResult(
-            extracted=rule_schema,
-            evidence_snippet=snippet,
-            source="rules_fallback",
-        )
-
-    groq_client = _get_groq_client(client)
+    model_id, groq_client = _resolve_active_groq("GROQ_MODEL_FAST", client)
     if groq_client is None:
         return BillExtractionResult(
             extracted=rule_schema,
@@ -311,10 +309,8 @@ def extract_bill(
         temperature=0.0,
         max_tokens=320,
         estimated_tokens=estimated_tokens,
-        user_id=user_id,
     )
     if isinstance(parsed, ExtractedBillSchema):
-        # Preserve rules merchant/amount if LLM missed them while respecting schema output
         set_cached_payload(
             "extract_bill",
             cache_key_data,
@@ -378,11 +374,7 @@ def phrase_note(
         return _build_template_phrase_fallback(facts, question=question)
 
     fallback = _build_template_phrase_fallback(facts, question=question)
-    model_id = str(getattr(settings, "GROQ_MODEL_QUALITY", "") or "").strip()
-    if not getattr(settings, "AI_ENABLED", False) or not model_id:
-        return fallback
-
-    groq_client = _get_groq_client(client)
+    model_id, groq_client = _resolve_active_groq("GROQ_MODEL_QUALITY", client)
     if groq_client is None:
         return fallback
 
@@ -426,7 +418,6 @@ def phrase_note(
         temperature=0.3,
         max_tokens=260,
         estimated_tokens=estimated_tokens,
-        user_id=user_id,
     )
     if isinstance(parsed, PhrasedNoteSchema):
         if verify_numbers_against_facts(parsed.note, facts):
@@ -468,11 +459,7 @@ def summarize_memory(
         source="template_fallback",
     )
 
-    model_id = str(getattr(settings, "GROQ_MODEL_FAST", "") or "").strip()
-    if not getattr(settings, "AI_ENABLED", False) or not model_id:
-        return fallback
-
-    groq_client = _get_groq_client(client)
+    model_id, groq_client = _resolve_active_groq("GROQ_MODEL_FAST", client)
     if groq_client is None:
         return fallback
 
@@ -493,7 +480,6 @@ def summarize_memory(
         temperature=0.0,
         max_tokens=240,
         estimated_tokens=estimated_tokens,
-        user_id=user_id,
     )
     if isinstance(parsed, MemorySummarySchema):
         clean_text = redact_pii(parsed.summary_text, max_chars=480)

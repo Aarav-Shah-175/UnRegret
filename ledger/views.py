@@ -204,6 +204,10 @@ def commitment_promise_view(request: HttpRequest, pk: int) -> HttpResponse:
     )
 
 
+def _recent_usage_events(commitment: Commitment):
+    return commitment.usage_events.order_by("-date", "-created_at")[:12]
+
+
 @login_required
 def commitment_detail_view(request: HttpRequest, pk: int) -> HttpResponse:
     """Render commitment metrics, regret-window alert, check-in buttons, and history."""
@@ -211,7 +215,7 @@ def commitment_detail_view(request: HttpRequest, pk: int) -> HttpResponse:
     profile = get_or_create_profile(request.user)
     role_config = get_role_config(profile.role)
     summary = summarize_commitment(commitment, profile=profile)
-    recent_events = commitment.usage_events.order_by("-date", "-created_at")[:12]
+    recent_events = _recent_usage_events(commitment)
 
     return render(
         request,
@@ -284,7 +288,7 @@ def commitment_checkin_view(request: HttpRequest, pk: int) -> HttpResponse:
         feedback_message = "Please enter a valid number of uses between 1 and 60."
 
     summary = summarize_commitment(commitment, profile=profile)
-    recent_events = commitment.usage_events.order_by("-date", "-created_at")[:12]
+    recent_events = _recent_usage_events(commitment)
 
     if request.headers.get("HX-Request") == "true":
         if surface == "ledger_card":
@@ -332,7 +336,7 @@ def commitment_delete_usage_event_view(
     _, feedback_message = delete_usage_event(request.user, commitment, event_id)
 
     summary = summarize_commitment(commitment, profile=profile)
-    recent_events = commitment.usage_events.order_by("-date", "-created_at")[:12]
+    recent_events = _recent_usage_events(commitment)
 
     if request.headers.get("HX-Request") == "true":
         return render(

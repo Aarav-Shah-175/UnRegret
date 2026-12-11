@@ -14,6 +14,17 @@
     }
   }
 
+  function selectBudgetChip(chipBtn, container) {
+    const input =
+      container.querySelector("#onboarding-budget") ||
+      container.querySelector("#id_monthly_budget");
+    if (!input) return;
+    input.value = chipBtn.dataset.budgetChip || "";
+    chipBtn.closest(".chip-group")
+      ?.querySelectorAll("[data-budget-chip]")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b === chipBtn)));
+  }
+
   /* 1. Onboarding single-question wizard */
   function initOnboardingWizard() {
     const wizard = document.querySelector("[data-onboarding-wizard]");
@@ -54,15 +65,7 @@
       const chipBtn = event.target.closest("[data-budget-chip]");
 
       if (chipBtn) {
-        const input =
-          wizard.querySelector("#onboarding-budget") ||
-          wizard.querySelector("#id_monthly_budget");
-        if (input) {
-          input.value = chipBtn.dataset.budgetChip;
-          chipBtn.closest(".chip-group")
-            ?.querySelectorAll("[data-budget-chip]")
-            .forEach((b) => b.setAttribute("aria-pressed", String(b === chipBtn)));
-        }
+        selectBudgetChip(chipBtn, wizard);
         return;
       }
 
@@ -246,13 +249,8 @@
 
     form.addEventListener("click", (event) => {
       const chipBtn = event.target.closest("[data-budget-chip]");
-      if (!chipBtn) return;
-      const input = form.querySelector("#id_monthly_budget");
-      if (input) {
-        input.value = chipBtn.dataset.budgetChip;
-        chipBtn.closest(".chip-group")
-          ?.querySelectorAll("[data-budget-chip]")
-          .forEach((b) => b.setAttribute("aria-pressed", String(b === chipBtn)));
+      if (chipBtn) {
+        selectBudgetChip(chipBtn, form);
       }
     });
   }

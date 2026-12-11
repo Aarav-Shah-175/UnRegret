@@ -34,13 +34,18 @@ from ledger.models import Commitment, PromisePlan
 from ledger.services import update_commitment_for_user
 
 
+def _queue_page_items(request: HttpRequest):
+    pending_qs = list_pending_queue(request.user)
+    page_obj = Paginator(pending_qs, 12).get_page(request.GET.get("page"))
+    queue_items = build_queue_view_data(request.user, items=page_obj.object_list)
+    return page_obj, queue_items
+
+
 @login_required
 def queue_list_view(request: HttpRequest) -> HttpResponse:
     """Render paginated 'Check these' pending items and the 'Paste a receipt' form."""
     profile = get_or_create_profile(request.user)
-    pending_qs = list_pending_queue(request.user)
-    page_obj = Paginator(pending_qs, 12).get_page(request.GET.get("page"))
-    queue_items = build_queue_view_data(request.user, items=page_obj.object_list)
+    page_obj, queue_items = _queue_page_items(request)
     gmail_connection = get_connection_for_user(request.user)
     return render(
         request,
@@ -77,9 +82,7 @@ def queue_paste_view(request: HttpRequest) -> HttpResponse:
         )
         return redirect("ai:queue")
 
-    pending_qs = list_pending_queue(request.user)
-    page_obj = Paginator(pending_qs, 12).get_page(request.GET.get("page"))
-    queue_items = build_queue_view_data(request.user, items=page_obj.object_list)
+    page_obj, queue_items = _queue_page_items(request)
     return render(
         request,
         "ai/queue.html",

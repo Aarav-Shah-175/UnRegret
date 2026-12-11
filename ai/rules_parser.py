@@ -268,16 +268,17 @@ def _extract_amount_currency(text: str) -> tuple[Decimal | None, str]:
     except InvalidOperation:
         amount = None
 
-    if usd_sym or (trailing_curr and trailing_curr.upper() == "USD"):
-        currency = "USD"
-    elif eur_sym or (trailing_curr and trailing_curr.upper() == "EUR"):
-        currency = "EUR"
-    elif gbp_sym or (trailing_curr and trailing_curr.upper() == "GBP"):
-        currency = "GBP"
-    elif inr_sym or (trailing_curr and trailing_curr.upper() == "INR"):
-        currency = "INR"
-    else:
-        currency = "INR"
+    trailing = (trailing_curr or "").upper()
+    currency = "INR"
+    for sym, code in (
+        (usd_sym, "USD"),
+        (eur_sym, "EUR"),
+        (gbp_sym, "GBP"),
+        (inr_sym, "INR"),
+    ):
+        if sym or trailing == code:
+            currency = code
+            break
     return amount, currency
 
 

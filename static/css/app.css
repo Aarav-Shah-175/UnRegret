@@ -877,16 +877,10 @@ legend {
 
 .chip-active,
 .chip[aria-current="true"],
-.chip-toggle[aria-pressed="true"],
-.choice-chip-input:checked + .chip-toggle {
+.chip-toggle[aria-pressed="true"] {
   background-color: var(--color-teal);
   color: var(--color-on-teal);
   border-color: var(--color-teal);
-}
-
-.choice-chip-input:focus-visible + .chip-toggle {
-  outline: 3px solid var(--color-teal);
-  outline-offset: 2px;
 }
 
 .choice-tile-list {

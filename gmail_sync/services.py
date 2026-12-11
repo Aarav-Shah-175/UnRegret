@@ -83,13 +83,18 @@ def ensure_gmail_allowed_for_user(user: AbstractBaseUser) -> None:
         )
 
 
-def _build_client_config(redirect_uri: str) -> dict[str, object]:
+def _get_google_client_credentials(message: str) -> tuple[str, str]:
     client_id = str(getattr(settings, "GOOGLE_CLIENT_ID", "") or "").strip()
     client_secret = str(getattr(settings, "GOOGLE_CLIENT_SECRET", "") or "").strip()
     if not client_id or not client_secret:
-        raise GmailConfigurationError(
-            "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set before connecting Gmail."
-        )
+        raise GmailConfigurationError(message)
+    return client_id, client_secret
+
+
+def _build_client_config(redirect_uri: str) -> dict[str, object]:
+    client_id, client_secret = _get_google_client_credentials(
+        "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set before connecting Gmail."
+    )
     return {
         "web": {
             "client_id": client_id,
@@ -204,10 +209,9 @@ def get_connection_for_user(user: AbstractBaseUser) -> GmailConnection | None:
 
 
 def _build_gmail_service(conn: GmailConnection) -> Any:
-    client_id = str(getattr(settings, "GOOGLE_CLIENT_ID", "") or "").strip()
-    client_secret = str(getattr(settings, "GOOGLE_CLIENT_SECRET", "") or "").strip()
-    if not client_id or not client_secret:
-        raise GmailConfigurationError("Google OAuth client keys are not configured.")
+    client_id, client_secret = _get_google_client_credentials(
+        "Google OAuth client keys are not configured."
+    )
 
     try:
         refresh_token = decrypt_refresh_token(conn.encrypted_refresh_token)
