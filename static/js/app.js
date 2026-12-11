@@ -705,6 +705,22 @@
     }
   }
 
+  /* 15. Accessible show/hide password toggle */
+  function initPasswordToggles() {
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-password-toggle]");
+      if (!btn) return;
+      const targetId = btn.dataset.passwordToggle || btn.getAttribute("aria-controls");
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!(input instanceof HTMLInputElement)) return;
+
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      btn.setAttribute("aria-pressed", String(reveal));
+      btn.setAttribute("aria-label", reveal ? "Hide access code" : "Show access code");
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initOnboardingWizard();
     initWiredOnboardingChips();
@@ -720,5 +736,6 @@
     initRequestFeedback();
     initSmoothSwaps();
     initThemeToggle();
+    initPasswordToggles();
   });
 })();

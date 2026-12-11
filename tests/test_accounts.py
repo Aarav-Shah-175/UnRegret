@@ -275,6 +275,11 @@ def test_env_gated_demo_login_requires_flag_and_valid_passcode(client: Client) -
         assert client.get("/accounts/demo-login/").status_code == 405
         login_html = client.get("/accounts/login/").content.decode("utf-8")
         assert "Preview workspace" in login_html
+        assert 'id="id_demo_passcode"' in login_html
+        assert 'data-password-toggle="id_demo_passcode"' in login_html
+        assert 'aria-controls="id_demo_passcode"' in login_html
+        assert 'aria-pressed="false"' in login_html
+        assert 'aria-label="Show access code"' in login_html
 
         bad = client.post("/accounts/demo-login/", {"passcode": "wrong-pass"})
         assert bad.status_code == 403

@@ -56,7 +56,37 @@
           {% endif %}
           <div class="field">
             <label for="id_demo_passcode">Access code</label>
-            <input class="input" id="id_demo_passcode" name="passcode" type="password" autocomplete="current-password" required>
+            <div class="password-input-wrap">
+              <input
+                class="input"
+                id="id_demo_passcode"
+                name="passcode"
+                type="password"
+                autocomplete="current-password"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="done"
+                required
+              >
+              <button
+                type="button"
+                class="password-toggle-btn"
+                data-password-toggle="id_demo_passcode"
+                aria-controls="id_demo_passcode"
+                aria-pressed="false"
+                aria-label="Show access code"
+                aria-describedby="demo-passcode-toggle-note"
+              >
+                <span class="password-toggle-show" aria-hidden="true">
+                  {% include "partials/icon.html" with name="eye" size=18 %}
+                </span>
+                <span class="password-toggle-hide" aria-hidden="true">
+                  {% include "partials/icon.html" with name="eye-off" size=18 %}
+                </span>
+              </button>
+            </div>
+            <span id="demo-passcode-toggle-note" class="visually-hidden">Warning: showing reveals the access code on screen.</span>
           </div>
           <button class="btn btn-secondary" type="submit">Open preview workspace</button>
         </form>

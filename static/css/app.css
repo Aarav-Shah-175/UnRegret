@@ -760,6 +760,80 @@ textarea {
   resize: vertical;
 }
 
+.password-input-wrap {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+}
+
+.password-input-wrap .input {
+  padding-inline-end: 2.85rem;
+}
+
+.password-input-wrap .input::-ms-reveal,
+.password-input-wrap .input::-ms-clear {
+  display: none;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-end: 2px;
+  inline-size: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background-color: color-mix(in srgb, var(--color-surface) 62%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease-out,
+    color 140ms ease-out,
+    transform 120ms ease-out;
+}
+
+.password-toggle-btn:hover {
+  color: var(--color-teal);
+  background-color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .password-toggle-btn:hover svg {
+    transform: scale(1.06);
+  }
+}
+
+.password-toggle-btn:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: -2px;
+  color: var(--color-teal);
+}
+
+.password-toggle-btn > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.password-toggle-btn .password-toggle-hide,
+.password-toggle-btn[aria-pressed="true"] .password-toggle-show {
+  display: none;
+}
+
+.password-toggle-btn[aria-pressed="true"] .password-toggle-hide {
+  display: inline-flex;
+}
+
+.password-toggle-btn[aria-pressed="true"] {
+  color: var(--color-teal);
+}
+
 fieldset {
   border: 2px solid var(--color-border);
   border-radius: var(--radius-control);
